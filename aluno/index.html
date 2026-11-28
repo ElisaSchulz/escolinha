@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Área do aluno · Lilian Schulz</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#fff7ee">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="bar" id="barra"></header>
+<main id="app"><div class="carregando">Carregando…</div></main>
+<footer class="rodape"><div class="wrap"><span>© Lilian Schulz · Musicista</span><a href="../">Voltar para o site</a></div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="comum.js"></script>
+<script>
+(function () {
+  const { sb, INSTRUMENTOS, INSTR, esc, $, toast, traduzErro, configurado, videoHtml, abrirArquivo, avisoSemConfig, telaEntrar, barra, CFG } = window.Escolinha;
+  const app = $("#app"), bar = $("#barra");
+
+  barra(bar, `<a href="../">Site</a>`);
+  if (!configurado()) return avisoSemConfig(app);
+
+  let estado = null; // { aluno, aulas, estagios, filtro, professora }
+
+  sb.auth.onAuthStateChange((ev, session) => {
+    if (ev === "INITIAL_SESSION" || ev === "SIGNED_IN" || ev === "SIGNED_OUT") setTimeout(() => iniciar(session), 0);
+  });
+
+  async function iniciar(session) {
+    if (!session) {
+      estado = null;
+      barra(bar, `<a href="../">Site</a>`);
+      return telaEntrar(app, { titulo: "Área do aluno", subtitulo: "Entre para ver suas aulas, partituras e vídeos." });
+    }
+    if (estado && estado.email === session.user.email) return;
+    app.innerHTML = `<div class="carregando">Carregando suas aulas…</div>`;
+    const email = session.user.email.toLowerCase();
+    const [al, pr, au, es] = await Promise.all([
+      sb.from("alunos").select("*").eq("email", email).maybeSingle(),
+      sb.from("professoras").select("email").eq("email", email).maybeSingle(),
+      sb.from("aulas").select("*").order("estagio").order("ordem").order("criado_em"),
+      sb.rpc("estagios_teoria"),
+    ]);
+    const erro = al.error || au.error || es.error;
+    if (erro) { app.innerHTML = `<div class="entrada wrap"><div class="cartao"><h1>Ops</h1><div class="aviso aviso--erro">${esc(traduzErro(erro))}</div><button class="btn btn--ghost" onclick="location.reload()">Tentar de novo</button></div></div>`; return; }
+    const professora = !!pr.data;
+    barra(bar, `${professora ? `<a href="professora.html">Painel</a>` : ""}<button type="button" data-conta>Minha senha</button><button type="button" data-sair>Sair</button>`);
+    $("[data-sair]", bar).onclick = () => sb.auth.signOut();
+    $("[data-conta]", bar).onclick = trocarSenha;
+
+    if (!professora && (!al.data || !al.data.ativo)) {
+      app.innerHTML = `<div class="entrada wrap"><div class="cartao"><h1>Acesso pausado</h1><p class="sub">Seu acesso à área do aluno não está liberado agora. Fale com a professora Lilian.</p>${CFG.whatsapp ? `<a class="btn btn--primary" href="https://wa.me/${esc(CFG.whatsapp)}" target="_blank" rel="noopener">Falar no WhatsApp</a>` : ""}</div></div>`;
+      return;
+    }
+    const aluno = al.data || { nome: "Professora", instrumentos: INSTRUMENTOS.map((i) => i.id).filter((i) => i !== "teoria"), estagio_teoria: 999 };
+    const meus = ["teoria", ...INSTRUMENTOS.map((i) => i.id).filter((i) => i !== "teoria" && (aluno.instrumentos || []).includes(i))];
+    let filtro = sessionStorage.getItem("escolinha-filtro");
+    if (!meus.includes(filtro)) filtro = meus.find((i) => au.data.some((a) => a.instrumento === i)) || "teoria";
+    estado = { email: session.user.email, aluno, aulas: au.data.filter((a) => a.publicado), estagios: es.data || [], meus, filtro, professora };
+    desenhar();
+  }
+
+  function desenhar() {
+    const { aluno, aulas, estagios, meus, filtro } = estado;
+    const primeiroNome = String(aluno.nome || "").split(" ")[0];
+    const abas = meus.map((id) => {
+      const n = aulas.filter((a) => a.instrumento === id).length;
+      return `<button type="button" class="aba" style="--c:${INSTR[id].cor}" aria-pressed="${id === filtro}" data-f="${id}"><span class="pt"></span>${esc(INSTR[id].nome)} <span class="n">${n}</span></button>`;
+    }).join("");
+    app.innerHTML = `
+      <section class="wrap topo">
+        <span class="eyebrow">Área do aluno</span>
+        <h1>Olá, <span class="script">${esc(primeiroNome)}</span>!</h1>
+        <p class="sub">Aqui ficam suas aulas, partituras e vídeos. Toque num instrumento para ver o material.</p>
+        <div class="abas" role="toolbar" aria-label="Escolha o instrumento">${abas}</div>
+      </section>
+      <section class="wrap lista" id="lista"></section>`;
+    app.querySelectorAll("[data-f]").forEach((b) => b.onclick = () => {
+      estado.filtro = b.dataset.f; sessionStorage.setItem("escolinha-filtro", b.dataset.f); desenhar();
+    });
+    const lista = $("#lista");
+    const daqui = aulas.filter((a) => a.instrumento === filtro);
+    const cor = INSTR[filtro].cor;
+    if (filtro === "teoria") {
+      const nums = [...new Set([...estagios.map((e) => e.estagio), ...daqui.map((a) => a.estagio)])].sort((a, b) => a - b);
+      if (!nums.length) { lista.innerHTML = vazio(); return; }
+      lista.innerHTML = nums.map((n) => {
+        const doEst = daqui.filter((a) => a.estagio === n);
+        if (n > aluno.estagio_teoria) {
+          const qt = (estagios.find((e) => e.estagio === n) || {}).aulas || 0;
+          return `<div class="grupo-tit" style="--c:${cor}"><span class="pt"></span>Estágio ${n}</div>
+            <div class="vazio"><strong>🔒 Trancado</strong><span>${qt} ${qt === 1 ? "aula" : "aulas"}. Libera quando você passar na prova do Estágio ${n - 1}.</span></div>`;
+        }
+        return `<div class="grupo-tit" style="--c:${cor}"><span class="pt"></span>Estágio ${n}</div>` + (doEst.length ? doEst.map(cartao).join("") : `<div class="vazio"><span>Nenhuma aula neste estágio ainda.</span></div>`);
+      }).join("");
+    } else {
+      lista.innerHTML = daqui.length ? daqui.map(cartao).join("") : vazio();
+    }
+    lista.querySelectorAll("[data-arq]").forEach((b) => b.onclick = () => abrirArquivo(b.dataset.arq));
+  }
+
+  function vazio() {
+    return `<div class="vazio"><strong>Nada aqui ainda</strong><span>Assim que a professora colocar material novo, ele aparece aqui.</span></div>`;
+  }
+
+  function cartao(a) {
+    const c = INSTR[a.instrumento] || INSTR.teoria;
+    const pdf = a.arquivo_path ? `<button type="button" class="btn btn--primary btn--small" data-arq="${esc(a.arquivo_path)}">📄 Abrir ${esc(/\.pdf$/i.test(a.arquivo_nome || "") ? "PDF" : "arquivo")}</button>` : "";
+    return `<article class="aula" style="--c:${c.cor}">
+      <div class="aula__cab"><h2>${esc(a.titulo)}</h2></div>
+      ${a.descricao ? `<p class="desc">${esc(a.descricao)}</p>` : ""}
+      ${videoHtml(a.video_url, a.titulo)}
+      ${pdf ? `<div class="linha-acoes">${pdf}${a.arquivo_nome ? `<span class="meta">${esc(a.arquivo_nome)}</span>` : ""}</div>` : ""}
+    </article>`;
+  }
+
+  function trocarSenha() {
+    const d = document.createElement("dialog");
+    d.innerHTML = `<form method="dialog">
+      <h2>Trocar minha senha</h2>
+      <div class="campo"><label for="ns">Nova senha</label><input id="ns" type="password" autocomplete="new-password" minlength="6" required></div>
+      <div class="campo"><label for="ns2">Repita a nova senha</label><input id="ns2" type="password" autocomplete="new-password" required></div>
+      <div class="linha-acoes"><button class="btn btn--primary" value="ok">Salvar</button><button class="btn btn--ghost" value="cancelar" formnovalidate>Cancelar</button></div>
+    </form>`;
+    document.body.appendChild(d);
+    d.addEventListener("close", () => d.remove());
+    $("form", d).onsubmit = async (ev) => {
+      if (ev.submitter && ev.submitter.value === "cancelar") return;
+      ev.preventDefault();
+      const s1 = $("#ns", d).value, s2 = $("#ns2", d).value;
+      if (s1.length < 6) return toast("A senha precisa ter pelo menos 6 caracteres.", true);
+      if (s1 !== s2) return toast("As duas senhas estão diferentes.", true);
+      const { error } = await sb.auth.updateUser({ password: s1 });
+      if (error) return toast(traduzErro(error), true);
+      d.close(); toast("Senha trocada!");
+    };
+    d.showModal();
+  }
+})();
+</script>
+</body>
+</html>
