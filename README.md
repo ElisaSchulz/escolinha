@@ -1,5 +1,16 @@
 # escolinha
 
+Site da Lilian Schulz · Musicista: https://elisaschulz.github.io/escolinha/
+
+## Área do aluno (`aluno/`)
+
+Área só para alunos, com as aulas e o material de teoria musical (PDFs e vídeos).
+
+- **Alunos:** `aluno/` · entram com e-mail e senha e veem as aulas dos instrumentos deles. Teoria musical é dividida em estágios: o aluno começa no estágio 1 e a professora libera o próximo quando ele passa na prova.
+- **Professora:** `aluno/professora.html` · cadastra alunos, sobe PDFs, cola links de vídeo do YouTube, libera estágios e troca senhas.
+- **Por trás:** Supabase (login, banco e arquivos, plano grátis). As regras de quem vê o quê ficam em `supabase/configurar.sql`, não no navegador. O material nunca vai para este repositório, que é público.
+- **Como ligar:** [`supabase/PASSO-A-PASSO.md`](supabase/PASSO-A-PASSO.md).
+
 ## Rodízio de Organistas (`rodizio.html`)
 
 Ferramenta para montar o rodízio mensal de organistas das igrejas (culto + Reunião de Jovens e Menores), substituindo o processo manual no Excel.

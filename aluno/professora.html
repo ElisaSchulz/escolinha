@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Painel da professora · Lilian Schulz</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#fff7ee">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="bar" id="barra"></header>
+<main id="app"><div class="carregando">Carregando…</div></main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="comum.js"></script>
+<script>
+(function () {
+  const { sb, INSTRUMENTOS, INSTR, esc, $, toast, traduzErro, configurado, videoHtml, youtubeId, abrirArquivo, avisoSemConfig, telaEntrar, barra } = window.Escolinha;
+  const app = $("#app"), bar = $("#barra");
+  const MAX_ARQ = 50 * 1024 * 1024;
+
+  barra(bar, `<a href="./">Área do aluno</a>`);
+  if (!configurado()) return avisoSemConfig(app);
+
+  const st = { aba: sessionStorage.getItem("painel-aba") || "aulas", filtro: "todos", busca: "", aulas: [], alunos: [], contas: new Set(), email: null };
+
+  sb.auth.onAuthStateChange((ev, session) => {
+    if (ev === "INITIAL_SESSION" || ev === "SIGNED_IN" || ev === "SIGNED_OUT") setTimeout(() => iniciar(session), 0);
+  });
+
+  async function iniciar(session) {
+    if (!session) {
+      st.email = null;
+      barra(bar, `<a href="./">Área do aluno</a>`);
+      return telaEntrar(app, { titulo: "Painel da professora", subtitulo: "Entre com o seu e-mail e senha para cuidar das aulas e dos alunos." });
+    }
+    if (st.email === session.user.email) return;
+    st.email = session.user.email;
+    const { data: pr } = await sb.from("professoras").select("email").eq("email", session.user.email.toLowerCase()).maybeSingle();
+    barra(bar, `<a href="./">Ver como aluno</a><button type="button" data-sair>Sair</button>`);
+    $("[data-sair]", bar).onclick = () => sb.auth.signOut();
+    if (!pr) {
+      app.innerHTML = `<div class="entrada wrap"><div class="cartao"><h1>Só para a professora</h1><p class="sub">Esta página é para a professora Lilian cadastrar aulas e alunos.</p><a class="btn btn--primary" href="./">Ir para a área do aluno</a></div></div>`;
+      return;
+    }
+    await recarregar();
+  }
+
+  async function recarregar() {
+    const [au, al, ct] = await Promise.all([
+      sb.from("aulas").select("*").order("estagio").order("ordem").order("criado_em"),
+      sb.from("alunos").select("*").order("nome"),
+      sb.rpc("alunos_com_conta"),
+    ]);
+    const e = au.error || al.error || ct.error;
+    if (e) { app.innerHTML = `<div class="entrada wrap"><div class="cartao"><h1>Ops</h1><div class="aviso aviso--erro">${esc(traduzErro(e))}</div><button class="btn btn--ghost" onclick="location.reload()">Tentar de novo</button></div></div>`; return; }
+    st.aulas = au.data; st.alunos = al.data; st.contas = new Set(ct.data || []);
+    desenhar();
+  }
+
+  function desenhar() {
+    const ativos = st.alunos.filter((a) => a.ativo).length;
+    app.innerHTML = `
+      <section class="wrap topo">
+        <span class="eyebrow">Painel da professora</span>
+        <h1>Olá, <span class="script">Lilian</span>!</h1>
+        <p class="sub">${st.aulas.length} ${st.aulas.length === 1 ? "aula" : "aulas"} cadastradas · ${ativos} ${ativos === 1 ? "aluno ativo" : "alunos ativos"}</p>
+        <div class="abas" role="tablist">
+          <button type="button" class="aba" aria-pressed="${st.aba === "aulas"}" data-aba="aulas">🎵 Aulas e materiais</button>
+          <button type="button" class="aba" aria-pressed="${st.aba === "alunos"}" data-aba="alunos">👩‍🎓 Alunos</button>
+        </div>
+      </section>
+      <section class="wrap lista" id="conteudo"></section>`;
+    app.querySelectorAll("[data-aba]").forEach((b) => b.onclick = () => { st.aba = b.dataset.aba; sessionStorage.setItem("painel-aba", st.aba); st.busca = ""; desenhar(); });
+    if (st.aba === "aulas") desenharAulas(); else desenharAlunos();
+  }
+
+  // ===================== AULAS =====================
+  function grupos() {
+    const out = [];
+    for (const i of INSTRUMENTOS) {
+      if (st.filtro !== "todos" && st.filtro !== i.id) continue;
+      const doInstr = st.aulas.filter((a) => a.instrumento === i.id);
+      if (i.id === "teoria") {
+        const ests = [...new Set(doInstr.map((a) => a.estagio))].sort((a, b) => a - b);
+        for (const n of ests) out.push({ instr: i, estagio: n, titulo: `${i.nome} · Estágio ${n}`, itens: doInstr.filter((a) => a.estagio === n) });
+        if (!ests.length && st.filtro === "teoria") out.push({ instr: i, titulo: i.nome, itens: [] });
+      } else if (doInstr.length || st.filtro === i.id) {
+        out.push({ instr: i, titulo: i.nome, itens: doInstr });
+      }
+    }
+    return out;
+  }
+
+  function desenharAulas() {
+    const c = $("#conteudo");
+    const opcoes = [`<option value="todos">Todos os instrumentos</option>`, ...INSTRUMENTOS.map((i) => `<option value="${i.id}" ${st.filtro === i.id ? "selected" : ""}>${esc(i.nome)}</option>`)].join("");
+    const gs = grupos();
+    c.innerHTML = `
+      <div class="linha-acoes">
+        <button type="button" class="btn btn--primary" data-nova>+ Nova aula</button>
+        <select aria-label="Mostrar só um instrumento" data-filtro style="width:auto;flex:1;min-width:180px">${opcoes}</select>
+      </div>
+      ${gs.length ? gs.map((g) => `
+        <div class="grupo-tit" style="--c:${g.instr.cor}"><span class="pt"></span>${esc(g.titulo)}</div>
+        ${g.itens.length ? g.itens.map((a, idx) => itemAula(a, idx, g.itens.length)).join("") : `<div class="vazio"><span>Nenhuma aula aqui ainda.</span></div>`}
+      `).join("") : `<div class="vazio"><strong>Nenhuma aula ainda</strong><span>Toque em “+ Nova aula” para colocar o primeiro material.</span></div>`}`;
+    $("[data-filtro]", c).onchange = (e) => { st.filtro = e.target.value; desenharAulas(); };
+    $("[data-nova]", c).onclick = () => formAula(null);
+    c.querySelectorAll("[data-acao]").forEach((b) => b.onclick = () => acaoAula(b.dataset.acao, b.dataset.id));
+  }
+
+  function itemAula(a, idx, total) {
+    const partes = [];
+    if (a.video_url) partes.push(youtubeId(a.video_url) ? "🎬 vídeo do YouTube" : "🔗 link");
+    if (a.arquivo_path) partes.push("📄 " + esc(a.arquivo_nome || "arquivo"));
+    return `<div class="item ${a.publicado ? "" : "item--oculto"}">
+      <div class="item__cab"><strong>${esc(a.titulo)}</strong>${a.publicado ? "" : `<span class="chip chip--espera">Escondida dos alunos</span>`}</div>
+      ${partes.length ? `<div class="meta">${partes.join(" · ")}</div>` : ""}
+      <div class="linha-acoes">
+        <button type="button" class="btn btn--ghost btn--small" data-acao="editar" data-id="${a.id}">Editar</button>
+        <button type="button" class="btn btn--ghost btn--small" data-acao="subir" data-id="${a.id}" ${idx === 0 ? "disabled" : ""} aria-label="Subir">↑</button>
+        <button type="button" class="btn btn--ghost btn--small" data-acao="descer" data-id="${a.id}" ${idx === total - 1 ? "disabled" : ""} aria-label="Descer">↓</button>
+        ${a.arquivo_path ? `<button type="button" class="btn btn--ghost btn--small" data-acao="abrir" data-id="${a.id}">Ver arquivo</button>` : ""}
+        <button type="button" class="btn btn--ghost btn--small" data-acao="visivel" data-id="${a.id}">${a.publicado ? "Esconder" : "Mostrar"}</button>
+        <button type="button" class="btn btn--danger btn--small" data-acao="apagar" data-id="${a.id}">Apagar</button>
+      </div>
+    </div>`;
+  }
+
+  async function acaoAula(acao, id) {
+    const a = st.aulas.find((x) => x.id === id);
+    if (!a) return;
+    if (acao === "editar") return formAula(a);
+    if (acao === "abrir") return abrirArquivo(a.arquivo_path);
+    if (acao === "visivel") {
+      const { error } = await sb.from("aulas").update({ publicado: !a.publicado }).eq("id", id);
+      if (error) return toast(traduzErro(error), true);
+      toast(a.publicado ? "Aula escondida dos alunos." : "Aula visível para os alunos.");
+      return recarregar();
+    }
+    if (acao === "apagar") {
+      if (!(await confirmar(`Apagar a aula “${a.titulo}”?`, "O arquivo anexado também será apagado. Não dá para desfazer.", "Apagar"))) return;
+      const { error } = await sb.from("aulas").delete().eq("id", id);
+      if (error) return toast(traduzErro(error), true);
+      if (a.arquivo_path) await sb.storage.from("materiais").remove([a.arquivo_path]);
+      toast("Aula apagada.");
+      return recarregar();
+    }
+    if (acao === "subir" || acao === "descer") {
+      const grupo = st.aulas.filter((x) => x.instrumento === a.instrumento && (a.instrumento !== "teoria" || x.estagio === a.estagio));
+      const i = grupo.indexOf(a), j = acao === "subir" ? i - 1 : i + 1;
+      if (j < 0 || j >= grupo.length) return;
+      [grupo[i], grupo[j]] = [grupo[j], grupo[i]];
+      const res = await Promise.all(grupo.map((x, k) => x.ordem === k ? null : sb.from("aulas").update({ ordem: k }).eq("id", x.id)).filter(Boolean));
+      const err = res.find((r) => r.error);
+      if (err) toast(traduzErro(err.error), true);
+      return recarregar();
+    }
+  }
+
+  function nomeSeguro(nome) {
+    return nome.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/-+/g, "-").slice(-80) || "arquivo";
+  }
+
+  function formAula(a) {
+    const nova = !a;
+    a = a || { instrumento: st.filtro !== "todos" ? st.filtro : "teoria", estagio: 1, titulo: "", descricao: "", video_url: "", publicado: true };
+    const d = document.createElement("dialog");
+    d.innerHTML = `<form novalidate>
+      <h2>${nova ? "Nova aula" : "Editar aula"}</h2>
+      <div class="grade grade--2">
+        <div class="campo"><label for="f-inst">Instrumento</label><select id="f-inst">${INSTRUMENTOS.map((i) => `<option value="${i.id}" ${a.instrumento === i.id ? "selected" : ""}>${esc(i.nome)}</option>`).join("")}</select></div>
+        <div class="campo" data-est><label for="f-est">Estágio</label><input id="f-est" type="number" inputmode="numeric" min="1" step="1" value="${a.estagio || 1}"></div>
+        <div class="campo inteiro"><label for="f-tit">Título</label><input id="f-tit" type="text" value="${esc(a.titulo)}" placeholder="Ex.: Aula 1 · As notas na pauta" required></div>
+        <div class="campo inteiro"><label for="f-desc">Explicação ou recado (opcional)</label><textarea id="f-desc" placeholder="Ex.: Pratique 10 minutos por dia.">${esc(a.descricao || "")}</textarea></div>
+        <div class="campo inteiro"><label for="f-vid">Link do vídeo (opcional)</label><input id="f-vid" type="url" inputmode="url" value="${esc(a.video_url || "")}" placeholder="https://youtu.be/..."><span class="dica">Suba o vídeo no YouTube como “Não listado” e cole o link aqui.</span></div>
+        <div class="campo inteiro"><label for="f-arq">PDF ou partitura (opcional)</label>
+          ${a.arquivo_path ? `<div class="meta" data-arq-atual>Arquivo atual: <b>${esc(a.arquivo_nome || "arquivo")}</b> <button type="button" class="btn btn--link" data-tirar>tirar arquivo</button></div>` : ""}
+          <input id="f-arq" type="file" accept="application/pdf,image/*,audio/*,.pdf">
+          <span class="dica">Até 50 MB. ${a.arquivo_path ? "Escolher outro troca o atual." : ""}</span></div>
+        <label class="check inteiro" style="justify-self:start"><input id="f-pub" type="checkbox" ${a.publicado ? "checked" : ""}> Mostrar para os alunos</label>
+      </div>
+      <div class="aviso aviso--erro" data-erro hidden></div>
+      <div class="linha-acoes"><button class="btn btn--primary" type="submit">Salvar</button><button class="btn btn--ghost" type="button" data-cancelar>Cancelar</button></div>
+    </form>`;
+    document.body.appendChild(d);
+    const inst = $("#f-inst", d), est = $("[data-est]", d);
+    const atualizaEst = () => { est.hidden = inst.value !== "teoria"; };
+    inst.onchange = atualizaEst; atualizaEst();
+    let tirar = false;
+    const bt = $("[data-tirar]", d);
+    if (bt) bt.onclick = () => { tirar = true; $("[data-arq-atual]", d).innerHTML = "O arquivo será tirado ao salvar."; };
+    $("[data-cancelar]", d).onclick = () => d.close();
+    d.addEventListener("close", () => d.remove());
+    const erro = (m) => { const e = $("[data-erro]", d); e.textContent = m; e.hidden = false; };
+
+    $("form", d).onsubmit = async (ev) => {
+      ev.preventDefault();
+      const titulo = $("#f-tit", d).value.trim();
+      const video = $("#f-vid", d).value.trim();
+      const arq = $("#f-arq", d).files[0];
+      const estagio = Math.max(1, parseInt($("#f-est", d).value, 10) || 1);
+      if (!titulo) return erro("Dê um título para a aula.");
+      if (video && !/^https?:\/\//i.test(video)) return erro("O link do vídeo precisa começar com https://");
+      if (arq && arq.size > MAX_ARQ) return erro("Esse arquivo passa de 50 MB. Tente um PDF menor ou divida em partes.");
+      const btn = $("button[type=submit]", d); btn.disabled = true; btn.textContent = arq ? "Enviando arquivo…" : "Salvando…";
+      const dados = {
+        instrumento: inst.value, estagio: inst.value === "teoria" ? estagio : 1, titulo,
+        descricao: $("#f-desc", d).value.trim() || null, video_url: video || null, publicado: $("#f-pub", d).checked,
+      };
+      const antigo = a.arquivo_path || null;
+      if (arq) {
+        const path = `${dados.instrumento}/${crypto.randomUUID()}-${nomeSeguro(arq.name)}`;
+        const up = await sb.storage.from("materiais").upload(path, arq, { contentType: arq.type || undefined, upsert: false });
+        if (up.error) { btn.disabled = false; btn.textContent = "Salvar"; return erro("Não deu para enviar o arquivo. " + traduzErro(up.error)); }
+        dados.arquivo_path = path; dados.arquivo_nome = arq.name;
+      } else if (tirar) {
+        dados.arquivo_path = null; dados.arquivo_nome = null;
+      }
+      if (nova || dados.instrumento !== a.instrumento || dados.estagio !== a.estagio) {
+        const grupo = st.aulas.filter((x) => x.id !== a.id && x.instrumento === dados.instrumento && (dados.instrumento !== "teoria" || x.estagio === dados.estagio));
+        dados.ordem = grupo.reduce((m, x) => Math.max(m, x.ordem + 1), 0);
+      }
+      const r = nova ? await sb.from("aulas").insert(dados) : await sb.from("aulas").update(dados).eq("id", a.id);
+      if (r.error) {
+        if (dados.arquivo_path) await sb.storage.from("materiais").remove([dados.arquivo_path]);
+        btn.disabled = false; btn.textContent = "Salvar"; return erro(traduzErro(r.error));
+      }
+      if (antigo && (arq || tirar)) await sb.storage.from("materiais").remove([antigo]);
+      d.close(); toast(nova ? "Aula criada!" : "Aula salva!");
+      recarregar();
+    };
+    d.showModal();
+    if (nova) $("#f-tit", d).focus();
+  }
+
+  // ===================== ALUNOS =====================
+  function desenharAlunos() {
+    const c = $("#conteudo");
+    const b = st.busca.trim().toLowerCase();
+    const lista = st.alunos.filter((a) => !b || a.nome.toLowerCase().includes(b) || a.email.includes(b));
+    c.innerHTML = `
+      <div class="linha-acoes">
+        <button type="button" class="btn btn--primary" data-novo>+ Novo aluno</button>
+        <input type="search" placeholder="Procurar aluno" aria-label="Procurar aluno" value="${esc(st.busca)}" data-busca style="flex:1;min-width:180px;width:auto">
+      </div>
+      <div id="alunos-lista" class="lista" style="padding:0">${listaAlunos(lista)}</div>`;
+    $("[data-novo]", c).onclick = () => formAluno(null);
+    const busca = $("[data-busca]", c);
+    busca.oninput = () => {
+      st.busca = busca.value;
+      const q = busca.value.trim().toLowerCase();
+      $("#alunos-lista").innerHTML = listaAlunos(st.alunos.filter((a) => !q || a.nome.toLowerCase().includes(q) || a.email.includes(q)));
+      ligarAcoesAlunos();
+    };
+    ligarAcoesAlunos();
+  }
+
+  function listaAlunos(lista) {
+    if (!st.alunos.length) return `<div class="vazio"><strong>Nenhum aluno ainda</strong><span>Toque em “+ Novo aluno”. Depois mande o convite pelo WhatsApp.</span></div>`;
+    if (!lista.length) return `<div class="vazio"><span>Nenhum aluno com esse nome.</span></div>`;
+    return lista.map(itemAluno).join("");
+  }
+
+  function ligarAcoesAlunos() {
+    document.querySelectorAll("#alunos-lista [data-acao]").forEach((b) => b.onclick = () => acaoAluno(b.dataset.acao, b.dataset.email));
+  }
+
+  function itemAluno(a) {
+    const temConta = st.contas.has(a.email);
+    const chips = (a.instrumentos || []).map((i) => INSTR[i] ? `<span class="chip" style="--c:${INSTR[i].cor}"><span class="pt"></span>${esc(INSTR[i].nome)}</span>` : "").join("");
+    return `<div class="item ${a.ativo ? "" : "item--oculto"}">
+      <div class="item__cab"><strong>${esc(a.nome)}</strong>
+        ${!a.ativo ? `<span class="chip chip--espera">Pausado</span>` : temConta ? `<span class="chip chip--ok">Já entrou</span>` : `<span class="chip chip--espera">Ainda não criou a senha</span>`}
+      </div>
+      <div class="meta">${esc(a.email)}</div>
+      <div class="chips">${chips}<span class="chip" style="--c:var(--grape)"><span class="pt"></span>Teoria: estágio ${a.estagio_teoria}</span></div>
+      ${a.observacao ? `<div class="meta">${esc(a.observacao)}</div>` : ""}
+      <div class="linha-acoes">
+        <button type="button" class="btn btn--primary btn--small" data-acao="passou" data-email="${esc(a.email)}">✓ Passou no estágio ${a.estagio_teoria}</button>
+        <button type="button" class="btn btn--ghost btn--small" data-acao="editar" data-email="${esc(a.email)}">Editar</button>
+        <button type="button" class="btn btn--ghost btn--small" data-acao="convite" data-email="${esc(a.email)}">Convite no WhatsApp</button>
+        ${temConta ? `<button type="button" class="btn btn--ghost btn--small" data-acao="senha" data-email="${esc(a.email)}">Nova senha</button>` : ""}
+        <button type="button" class="btn btn--ghost btn--small" data-acao="ativo" data-email="${esc(a.email)}">${a.ativo ? "Pausar acesso" : "Reativar"}</button>
+        <button type="button" class="btn btn--danger btn--small" data-acao="remover" data-email="${esc(a.email)}">Remover</button>
+      </div>
+    </div>`;
+  }
+
+  async function acaoAluno(acao, email) {
+    const a = st.alunos.find((x) => x.email === email);
+    if (!a) return;
+    if (acao === "editar") return formAluno(a);
+    if (acao === "convite") {
+      const link = new URL("./", location.href).href;
+      const txt = `Olá, ${a.nome.split(" ")[0]}! 🎹 Sua área do aluno da escola de música da Lilian está pronta.\n\n1. Entre em ${link}\n2. Toque em "Primeiro acesso? Crie sua senha"\n3. Use este e-mail: ${a.email}\n\nLá estão as aulas, PDFs e vídeos. Qualquer dúvida, é só me chamar!`;
+      window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank", "noopener");
+      return;
+    }
+    if (acao === "passou") {
+      const prox = a.estagio_teoria + 1;
+      if (!(await confirmar(`${a.nome} passou na prova do estágio ${a.estagio_teoria}?`, `O estágio ${prox} de teoria musical fica liberado para ${a.nome.split(" ")[0]}.`, `Liberar estágio ${prox}`))) return;
+      const { error } = await sb.from("alunos").update({ estagio_teoria: prox }).eq("email", email);
+      if (error) return toast(traduzErro(error), true);
+      toast(`Estágio ${prox} liberado para ${a.nome.split(" ")[0]}! 🎉`);
+      return recarregar();
+    }
+    if (acao === "ativo") {
+      const { error } = await sb.from("alunos").update({ ativo: !a.ativo }).eq("email", email);
+      if (error) return toast(traduzErro(error), true);
+      toast(a.ativo ? "Acesso pausado. O aluno não vê mais o material." : "Acesso reativado.");
+      return recarregar();
+    }
+    if (acao === "senha") return formSenha(a);
+    if (acao === "remover") {
+      if (!(await confirmar(`Remover ${a.nome}?`, "O aluno perde o acesso e a conta dele é apagada. Para só suspender por um tempo, use “Pausar acesso”.", "Remover"))) return;
+      if (st.contas.has(email)) {
+        const r = await sb.rpc("apagar_conta_aluno", { aluno_email: email });
+        if (r.error) return toast(traduzErro(r.error), true);
+      }
+      const { error } = await sb.from("alunos").delete().eq("email", email);
+      if (error) return toast(traduzErro(error), true);
+      toast("Aluno removido.");
+      return recarregar();
+    }
+  }
+
+  function formAluno(a) {
+    const novo = !a;
+    a = a || { nome: "", email: "", instrumentos: [], estagio_teoria: 1, observacao: "", ativo: true };
+    const instrs = INSTRUMENTOS.filter((i) => i.id !== "teoria");
+    const d = document.createElement("dialog");
+    d.innerHTML = `<form novalidate>
+      <h2>${novo ? "Novo aluno" : "Editar aluno"}</h2>
+      <div class="campo"><label for="a-nome">Nome</label><input id="a-nome" type="text" autocomplete="off" value="${esc(a.nome)}"></div>
+      <div class="campo"><label for="a-email">E-mail</label><input id="a-email" type="email" inputmode="email" autocomplete="off" value="${esc(a.email)}" ${novo ? "" : "disabled"}>${novo ? `<span class="dica">É com esse e-mail que o aluno vai entrar. Para criança, pode ser o e-mail do pai ou da mãe.</span>` : `<span class="dica">Para trocar o e-mail, remova e cadastre de novo.</span>`}</div>
+      <div class="campo"><span class="rotulo">Instrumentos que ele faz</span><div class="checks">${instrs.map((i) => `<label class="check"><input type="checkbox" value="${i.id}" ${(a.instrumentos || []).includes(i.id) ? "checked" : ""}> ${esc(i.nome)}</label>`).join("")}</div><span class="dica">Teoria musical aparece para todos, pelo estágio abaixo.</span></div>
+      <div class="campo"><label for="a-est">Estágio de teoria liberado</label><input id="a-est" type="number" inputmode="numeric" min="1" step="1" value="${a.estagio_teoria}"><span class="dica">O aluno vê do estágio 1 até este.</span></div>
+      <div class="campo"><label for="a-obs">Anotação (só você vê)</label><input id="a-obs" type="text" value="${esc(a.observacao || "")}" placeholder="Ex.: aula às terças, 15h"></div>
+      <div class="aviso aviso--erro" data-erro hidden></div>
+      <div class="linha-acoes"><button class="btn btn--primary" type="submit">Salvar</button><button class="btn btn--ghost" type="button" data-cancelar>Cancelar</button></div>
+    </form>`;
+    document.body.appendChild(d);
+    $("[data-cancelar]", d).onclick = () => d.close();
+    d.addEventListener("close", () => d.remove());
+    const erro = (m) => { const e = $("[data-erro]", d); e.textContent = m; e.hidden = false; };
+    $("form", d).onsubmit = async (ev) => {
+      ev.preventDefault();
+      const dados = {
+        nome: $("#a-nome", d).value.trim(),
+        instrumentos: [...d.querySelectorAll(".checks input:checked")].map((x) => x.value),
+        estagio_teoria: Math.max(1, parseInt($("#a-est", d).value, 10) || 1),
+        observacao: $("#a-obs", d).value.trim() || null,
+      };
+      if (!dados.nome) return erro("Escreva o nome do aluno.");
+      let r;
+      if (novo) {
+        dados.email = $("#a-email", d).value.trim().toLowerCase();
+        if (!/^\S+@\S+\.\S+$/.test(dados.email)) return erro("Digite um e-mail válido.");
+        if (st.alunos.some((x) => x.email === dados.email)) return erro("Esse e-mail já está cadastrado.");
+        r = await sb.from("alunos").insert(dados);
+      } else {
+        r = await sb.from("alunos").update(dados).eq("email", a.email);
+      }
+      if (r.error) return erro(traduzErro(r.error));
+      d.close();
+      toast(novo ? "Aluno cadastrado! Agora mande o convite pelo WhatsApp." : "Aluno salvo!");
+      recarregar();
+    };
+    d.showModal();
+  }
+
+  function formSenha(a) {
+    const sugestao = Math.random().toString().slice(2, 8);
+    const d = document.createElement("dialog");
+    d.innerHTML = `<form novalidate>
+      <h2>Nova senha para ${esc(a.nome.split(" ")[0])}</h2>
+      <p class="sub">Use quando o aluno esquecer a senha. Depois mande a senha nova para ele. Ele pode trocar em “Minha senha”.</p>
+      <div class="campo"><label for="s-nova">Senha nova</label><input id="s-nova" type="text" value="${sugestao}" autocomplete="off"></div>
+      <div class="aviso aviso--erro" data-erro hidden></div>
+      <div class="linha-acoes"><button class="btn btn--primary" type="submit">Trocar senha</button><button class="btn btn--ghost" type="button" data-cancelar>Cancelar</button></div>
+    </form>`;
+    document.body.appendChild(d);
+    $("[data-cancelar]", d).onclick = () => d.close();
+    d.addEventListener("close", () => d.remove());
+    $("form", d).onsubmit = async (ev) => {
+      ev.preventDefault();
+      const s = $("#s-nova", d).value.trim();
+      if (s.length < 6) { const e = $("[data-erro]", d); e.textContent = "Pelo menos 6 caracteres."; e.hidden = false; return; }
+      const { error } = await sb.rpc("trocar_senha_aluno", { aluno_email: a.email, nova_senha: s });
+      if (error) { const e = $("[data-erro]", d); e.textContent = traduzErro(error); e.hidden = false; return; }
+      d.close(); toast(`Senha trocada! Mande para ${a.nome.split(" ")[0]}: ${s}`);
+    };
+    d.showModal();
+  }
+
+  function confirmar(titulo, texto, botao) {
+    return new Promise((res) => {
+      const d = document.createElement("dialog");
+      d.innerHTML = `<form method="dialog"><h2>${esc(titulo)}</h2><p class="sub">${esc(texto)}</p>
+        <div class="linha-acoes"><button class="btn btn--primary" value="sim">${esc(botao)}</button><button class="btn btn--ghost" value="nao">Cancelar</button></div></form>`;
+      document.body.appendChild(d);
+      d.addEventListener("close", () => { res(d.returnValue === "sim"); d.remove(); });
+      d.showModal();
+    });
+  }
+})();
+</script>
+</body>
+</html>
