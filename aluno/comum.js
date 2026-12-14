@@ -8,7 +8,7 @@
     { id: "teclado", nome: "Teclado",        cor: "var(--tang)" },
     { id: "orgao",   nome: "Órgão",          cor: "var(--teal)" },
     { id: "violao",  nome: "Violão",         cor: "var(--sky)" },
-    { id: "flauta",  nome: "Flauta doce",    cor: "#e0a800" },
+    { id: "flauta",  nome: "Flauta doce",    cor: "var(--yellow)" },
   ];
   const INSTR = Object.fromEntries(INSTRUMENTOS.map((i) => [i.id, i]));
 
