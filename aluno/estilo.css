@@ -41,7 +41,7 @@ img { max-width: 100%; display: block; }
 .btn--ghost:hover { background: var(--ink); color: var(--paper); }
 .btn--small { padding: 7px 14px; min-height: 38px; font-size: .88rem; }
 .btn--link { background: none; border: 0; padding: 4px 2px; min-height: 0; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; font-weight: 700; }
-.btn--danger { color: var(--erro); border-color: rgba(217,58,79,.4); background: transparent; }
+.btn--danger { color: var(--erro); border-color: rgba(178,58,36,.45); background: transparent; }
 .btn--danger:hover { background: var(--erro); color: #fff; }
 
 /* login */
