@@ -119,7 +119,7 @@
   function itemAula(a, idx, total) {
     const partes = [];
     if (a.video_url) partes.push(youtubeId(a.video_url) ? "🎬 vídeo do YouTube" : "🔗 link");
-    if (a.arquivo_path) partes.push("📄 " + esc(a.arquivo_nome || "arquivo"));
+    if (a.arquivo_path) partes.push((/\.(mp4|m4v|mov|webm)$/i.test(a.arquivo_nome || "") ? "🎬 " : "📄 ") + esc(a.arquivo_nome || "arquivo"));
     return `<div class="item ${a.publicado ? "" : "item--oculto"}">
       <div class="item__cab"><strong>${esc(a.titulo)}</strong>${a.publicado ? "" : `<span class="chip chip--espera">Escondida dos alunos</span>`}</div>
       ${partes.length ? `<div class="meta">${partes.join(" · ")}</div>` : ""}
@@ -181,10 +181,10 @@
         <div class="campo inteiro"><label for="f-tit">Título</label><input id="f-tit" type="text" value="${esc(a.titulo)}" placeholder="Ex.: Aula 1 · As notas na pauta" required></div>
         <div class="campo inteiro"><label for="f-desc">Explicação ou recado (opcional)</label><textarea id="f-desc" placeholder="Ex.: Pratique 10 minutos por dia.">${esc(a.descricao || "")}</textarea></div>
         <div class="campo inteiro"><label for="f-vid">Link do vídeo (opcional)</label><input id="f-vid" type="url" inputmode="url" value="${esc(a.video_url || "")}" placeholder="https://youtu.be/..."><span class="dica">Suba o vídeo no YouTube como “Não listado” e cole o link aqui.</span></div>
-        <div class="campo inteiro"><label for="f-arq">PDF ou partitura (opcional)</label>
+        <div class="campo inteiro"><label for="f-arq">Arquivo: PDF, partitura ou vídeo (opcional)</label>
           ${a.arquivo_path ? `<div class="meta" data-arq-atual>Arquivo atual: <b>${esc(a.arquivo_nome || "arquivo")}</b> <button type="button" class="btn btn--link" data-tirar>tirar arquivo</button></div>` : ""}
-          <input id="f-arq" type="file" accept="application/pdf,image/*,audio/*,.pdf">
-          <span class="dica">Até 50 MB. ${a.arquivo_path ? "Escolher outro troca o atual." : ""}</span></div>
+          <input id="f-arq" type="file" accept="application/pdf,image/*,audio/*,video/mp4,video/*,.pdf,.mp4">
+          <span class="dica">Até 50 MB. Vídeo de até uns 20 minutos cabe. ${a.arquivo_path ? "Escolher outro troca o atual." : ""}</span></div>
         <label class="check inteiro" style="justify-self:start"><input id="f-pub" type="checkbox" ${a.publicado ? "checked" : ""}> Mostrar para os alunos</label>
       </div>
       <div class="aviso aviso--erro" data-erro hidden></div>
@@ -210,7 +210,7 @@
       if (!titulo) return erro("Dê um título para a aula.");
       if (video && !/^https?:\/\//i.test(video)) return erro("O link do vídeo precisa começar com https://");
       if (arq && arq.size > MAX_ARQ) return erro("Esse arquivo passa de 50 MB. Tente um PDF menor ou divida em partes.");
-      const btn = $("button[type=submit]", d); btn.disabled = true; btn.textContent = arq ? "Enviando arquivo…" : "Salvando…";
+      const btn = $("button[type=submit]", d); btn.disabled = true; btn.textContent = arq ? `Enviando arquivo… (${Math.round(arq.size / 1048576)} MB, pode levar alguns minutos)` : "Salvando…";
       const dados = {
         instrumento: inst.value, estagio: inst.value === "teoria" ? estagio : 1, titulo,
         descricao: $("#f-desc", d).value.trim() || null, video_url: video || null, publicado: $("#f-pub", d).checked,
