@@ -71,13 +71,14 @@
         <h1>Olá, <span class="script">Lilian</span>!</h1>
         <p class="sub">${st.aulas.length} ${st.aulas.length === 1 ? "aula" : "aulas"} cadastradas · ${ativos} ${ativos === 1 ? "aluno ativo" : "alunos ativos"}</p>
         <div class="abas" role="tablist">
-          <button type="button" class="aba" aria-pressed="${st.aba === "aulas"}" data-aba="aulas">🎵 Aulas e materiais</button>
+          <button type="button" class="aba" aria-pressed="${st.aba === "aulas"}" data-aba="aulas">🎵 Aulas</button>
           <button type="button" class="aba" aria-pressed="${st.aba === "alunos"}" data-aba="alunos">👩‍🎓 Alunos</button>
+          <button type="button" class="aba" aria-pressed="${st.aba === "agenda"}" data-aba="agenda">🗓️ Agenda</button>
         </div>
       </section>
       <section class="wrap lista" id="conteudo"></section>`;
     app.querySelectorAll("[data-aba]").forEach((b) => b.onclick = () => { st.aba = b.dataset.aba; sessionStorage.setItem("painel-aba", st.aba); st.busca = ""; desenhar(); });
-    if (st.aba === "aulas") desenharAulas(); else desenharAlunos();
+    if (st.aba === "aulas") desenharAulas(); else if (st.aba === "agenda") desenharAgenda(); else desenharAlunos();
   }
 
   // ===================== AULAS =====================
@@ -240,6 +241,80 @@
     if (nova) $("#f-tit", d).focus();
   }
 
+  // ===================== AGENDA =====================
+  const DIAS = [null, { nome: "Segunda", curto: "Seg" }, { nome: "Terça", curto: "Ter" }, { nome: "Quarta", curto: "Qua" }, { nome: "Quinta", curto: "Qui" }, { nome: "Sexta", curto: "Sex" }, { nome: "Sábado", curto: "Sáb" }, { nome: "Domingo", curto: "Dom" }];
+  const PX_HORA = 64;
+
+  function horariosDe(a) {
+    return (Array.isArray(a.horarios) ? a.horarios : []).filter((h) => h && DIAS[h.dia] && /^\d\d:\d\d$/.test(h.inicio || ""));
+  }
+  const minutos = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
+  const hhmm = (min) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+
+  function aulasDaSemana() {
+    const out = [];
+    for (const a of st.alunos) {
+      if (!a.ativo) continue;
+      for (const h of horariosDe(a)) {
+        const ini = minutos(h.inicio), fim = ini + (h.duracao || 60);
+        const instr = (a.instrumentos || []).map((i) => INSTR[i]).filter(Boolean);
+        out.push({ aluno: a, dia: h.dia, ini, fim, cor: instr[0] ? instr[0].cor : "var(--grape)", instr });
+      }
+    }
+    out.sort((x, y) => x.dia - y.dia || x.ini - y.ini);
+    // Marca aulas que se sobrepõem e distribui em colunas lado a lado.
+    for (let d = 1; d <= 7; d++) {
+      const doDia = out.filter((x) => x.dia === d);
+      let grupo = [], fimGrupo = -1;
+      const fecha = () => { const n = Math.max(...grupo.map((g) => g.lane)) + 1; grupo.forEach((g) => { g.lanes = n; }); };
+      for (const x of doDia) {
+        if (x.ini >= fimGrupo && grupo.length) { fecha(); grupo = []; }
+        const ocupadas = grupo.filter((g) => g.fim > x.ini).map((g) => g.lane);
+        x.lane = 0; while (ocupadas.includes(x.lane)) x.lane++;
+        x.conflito = doDia.filter((y) => y !== x && y.ini < x.fim && x.ini < y.fim).map((y) => y.aluno.nome.split(" ")[0]);
+        grupo.push(x); fimGrupo = Math.max(fimGrupo, x.fim);
+      }
+      if (grupo.length) fecha();
+    }
+    return out;
+  }
+
+  function desenharAgenda() {
+    const c = $("#conteudo");
+    const aulas = aulasDaSemana();
+    const semHorario = st.alunos.filter((a) => a.ativo && !horariosDe(a).length);
+    if (!aulas.length) {
+      c.innerHTML = `<div class="vazio"><strong>Nenhum horário ainda</strong><span>Na aba Alunos, toque em “Editar” e depois em “+ Adicionar horário”. As aulas aparecem aqui na semana.</span></div>`;
+      return;
+    }
+    const total = aulas.reduce((s, x) => s + (x.fim - x.ini), 0);
+    const dias = [1, 2, 3, 4, 5, 6].concat(aulas.some((x) => x.dia === 7) ? [7] : []);
+    const hIni = Math.floor(Math.min(...aulas.map((x) => x.ini)) / 60), hFim = Math.ceil(Math.max(...aulas.map((x) => x.fim)) / 60);
+    const altura = (hFim - hIni) * PX_HORA;
+    const conflitos = aulas.filter((x) => x.conflito.length).length;
+    const bloco = (x) => `<button type="button" class="ag-bloco ${x.conflito.length ? "ag-bloco--conflito" : ""} ${x.fim - x.ini < 40 ? "ag-bloco--curto" : ""}" data-aluno="${esc(x.aluno.email)}"
+        style="--c:${x.cor};top:${(x.ini - hIni * 60) * PX_HORA / 60}px;height:${Math.max(22, (x.fim - x.ini) * PX_HORA / 60 - 2)}px;left:calc(${x.lane} * 100% / ${x.lanes});width:calc(100% / ${x.lanes} - 3px)"
+        title="${esc(x.aluno.nome)} · ${hhmm(x.ini)}–${hhmm(x.fim)}"><b>${esc(x.aluno.nome.split(" ")[0])}</b><span>${hhmm(x.ini)}</span></button>`;
+    c.innerHTML = `
+      <p class="meta">${aulas.length} ${aulas.length === 1 ? "aula" : "aulas"} por semana · ${(total / 60).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} h no total${conflitos ? ` · <b style="color:var(--erro)">⚠ ${conflitos} em horário junto</b>` : ""}</p>
+      <div class="ag-grade" style="--dias:${dias.length}">
+        <div class="ag-cab"></div>${dias.map((d) => `<div class="ag-cab">${DIAS[d].curto}</div>`).join("")}
+        <div class="ag-horas" style="height:${altura}px">${Array.from({ length: hFim - hIni }, (_, i) => `<span style="top:${i * PX_HORA}px">${hIni + i}h</span>`).join("")}</div>
+        ${dias.map((d) => `<div class="ag-dia" style="height:${altura}px;--px:${PX_HORA}px">${aulas.filter((x) => x.dia === d).map(bloco).join("")}</div>`).join("")}
+      </div>
+      <div class="ag-lista">
+        ${dias.filter((d) => aulas.some((x) => x.dia === d)).map((d) => `
+          <div class="grupo-tit" style="--c:var(--ink)"><span class="pt"></span>${DIAS[d].nome}</div>
+          ${aulas.filter((x) => x.dia === d).map((x) => `<button type="button" class="item ag-item" data-aluno="${esc(x.aluno.email)}" style="--c:${x.cor}">
+            <span class="ag-hora">${hhmm(x.ini)}<small>${hhmm(x.fim)}</small></span>
+            <span class="ag-info"><strong>${esc(x.aluno.nome)}</strong><span class="chips">${x.instr.map((i) => `<span class="chip" style="--c:${i.cor}"><span class="pt"></span>${esc(i.nome)}</span>`).join("")}</span>
+            ${x.conflito.length ? `<span class="meta" style="color:var(--erro)">⚠ No mesmo horário que ${esc(x.conflito.join(", "))}</span>` : ""}</span>
+          </button>`).join("")}`).join("")}
+      </div>
+      ${semHorario.length ? `<p class="meta">Sem horário marcado: ${semHorario.map((a) => esc(a.nome)).join(", ")}.</p>` : ""}`;
+    c.querySelectorAll("[data-aluno]").forEach((b) => b.onclick = () => formAluno(st.alunos.find((a) => a.email === b.dataset.aluno)));
+  }
+
   // ===================== ALUNOS =====================
   function desenharAlunos() {
     const c = $("#conteudo");
@@ -281,6 +356,7 @@
       </div>
       <div class="meta">${esc(a.email)}</div>
       <div class="chips">${chips}<span class="chip" style="--c:var(--grape)"><span class="pt"></span>Teoria: estágio ${a.estagio_teoria}</span></div>
+      ${horariosDe(a).length ? `<div class="chips">${horariosDe(a).map((h) => `<span class="chip">🕒 ${DIAS[h.dia].curto} ${esc(h.inicio)}</span>`).join("")}</div>` : ""}
       ${a.observacao ? `<div class="meta">${esc(a.observacao)}</div>` : ""}
       <div class="linha-acoes">
         <button type="button" class="btn btn--primary btn--small" data-acao="passou" data-email="${esc(a.email)}">✓ Passou no estágio ${a.estagio_teoria}</button>
@@ -342,7 +418,8 @@
       <div class="campo"><label for="a-email">E-mail</label><input id="a-email" type="email" inputmode="email" autocomplete="off" value="${esc(a.email)}" ${novo ? "" : "disabled"}>${novo ? `<span class="dica">É com esse e-mail que o aluno vai entrar. Para criança, pode ser o e-mail do pai ou da mãe.</span>` : `<span class="dica">Para trocar o e-mail, remova e cadastre de novo.</span>`}</div>
       <div class="campo"><span class="rotulo">Instrumentos que ele faz</span><div class="checks">${instrs.map((i) => `<label class="check"><input type="checkbox" value="${i.id}" ${(a.instrumentos || []).includes(i.id) ? "checked" : ""}> ${esc(i.nome)}</label>`).join("")}</div><span class="dica">Teoria musical aparece para todos, pelo estágio abaixo.</span></div>
       <div class="campo"><label for="a-est">Estágio de teoria liberado</label><input id="a-est" type="number" inputmode="numeric" min="1" step="1" value="${a.estagio_teoria}"><span class="dica">O aluno vê do estágio 1 até este.</span></div>
-      <div class="campo"><label for="a-obs">Anotação (só você vê)</label><input id="a-obs" type="text" value="${esc(a.observacao || "")}" placeholder="Ex.: aula às terças, 15h"></div>
+      <div class="campo"><span class="rotulo">Horário das aulas</span><div class="horarios" data-horarios></div><button type="button" class="btn btn--ghost btn--small" data-add-horario style="justify-self:start">+ Adicionar horário</button><span class="dica">Aparece na aba Agenda. Pode pôr mais de um se ele tem aula em dois dias.</span></div>
+      <div class="campo"><label for="a-obs">Anotação (só você vê)</label><input id="a-obs" type="text" value="${esc(a.observacao || "")}" placeholder="Ex.: mãe busca às 16h"></div>
       <div class="aviso aviso--erro" data-erro hidden></div>
       <div class="linha-acoes"><button class="btn btn--primary" type="submit">Salvar</button><button class="btn btn--ghost" type="button" data-cancelar>Cancelar</button></div>
     </form>`;
@@ -350,9 +427,30 @@
     $("[data-cancelar]", d).onclick = () => d.close();
     d.addEventListener("close", () => d.remove());
     const erro = (m) => { const e = $("[data-erro]", d); e.textContent = m; e.hidden = false; };
+    const caixa = $("[data-horarios]", d);
+    const linhaHorario = (h) => {
+      const div = document.createElement("div");
+      div.className = "horario";
+      div.innerHTML = `<select aria-label="Dia da semana" data-h-dia>${DIAS.map((x, i) => i ? `<option value="${i}" ${h.dia === i ? "selected" : ""}>${x.nome}</option>` : "").join("")}</select>
+        <input type="time" aria-label="Começa às" data-h-ini value="${esc(h.inicio)}" step="300">
+        <select aria-label="Duração" data-h-dur>${[30, 40, 45, 50, 60, 90].map((m) => `<option value="${m}" ${h.duracao === m ? "selected" : ""}>${m} min</option>`).join("")}</select>
+        <button type="button" class="btn btn--link" data-h-tirar aria-label="Tirar este horário">tirar</button>`;
+      $("[data-h-tirar]", div).onclick = () => div.remove();
+      caixa.appendChild(div);
+    };
+    horariosDe(a).forEach(linhaHorario);
+    $("[data-add-horario]", d).onclick = () => {
+      const ult = caixa.lastElementChild;
+      linhaHorario({ dia: ult ? +$("[data-h-dia]", ult).value : 1, inicio: ult ? $("[data-h-ini]", ult).value : "14:00", duracao: ult ? +$("[data-h-dur]", ult).value : 60 });
+      $("[data-h-ini]", caixa.lastElementChild).focus();
+    };
     $("form", d).onsubmit = async (ev) => {
       ev.preventDefault();
+      const horarios = [...caixa.children].map((l) => ({ dia: +$("[data-h-dia]", l).value, inicio: $("[data-h-ini]", l).value, duracao: +$("[data-h-dur]", l).value }));
+      if (horarios.some((h) => !/^\d\d:\d\d$/.test(h.inicio))) return erro("Preencha a hora de cada horário (ex.: 15:00).");
+      horarios.sort((x, y) => x.dia - y.dia || x.inicio.localeCompare(y.inicio));
       const dados = {
+        horarios,
         nome: $("#a-nome", d).value.trim(),
         instrumentos: [...d.querySelectorAll(".checks input:checked")].map((x) => x.value),
         estagio_teoria: Math.max(1, parseInt($("#a-est", d).value, 10) || 1),
@@ -360,13 +458,18 @@
       };
       if (!dados.nome) return erro("Escreva o nome do aluno.");
       let r;
+      const gravar = (x) => novo ? sb.from("alunos").insert(x) : sb.from("alunos").update(x).eq("email", a.email);
       if (novo) {
         dados.email = $("#a-email", d).value.trim().toLowerCase();
         if (!/^\S+@\S+\.\S+$/.test(dados.email)) return erro("Digite um e-mail válido.");
         if (st.alunos.some((x) => x.email === dados.email)) return erro("Esse e-mail já está cadastrado.");
-        r = await sb.from("alunos").insert(dados);
-      } else {
-        r = await sb.from("alunos").update(dados).eq("email", a.email);
+      }
+      r = await gravar(dados);
+      if (r.error && /horarios/i.test(r.error.message || "")) {
+        // O banco ainda não tem a coluna de horários: salva o resto e avisa.
+        const { horarios: _h, ...semHorario } = dados;
+        r = await gravar(semHorario);
+        if (!r.error) toast("Aluno salvo, mas sem os horários: falta rodar a atualização no Supabase (veja o passo a passo).", true);
       }
       if (r.error) return erro(traduzErro(r.error));
       d.close();

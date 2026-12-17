@@ -38,3 +38,10 @@ O envio de e-mail gratuito do Supabase só funciona para a própria equipe do pr
 - **Projeto pausado:** no plano grátis, se ninguém usar a área por 7 dias, o Supabase pausa o projeto. É só entrar em supabase.com e tocar em **Restore**.
 - **Aluno esqueceu a senha:** no painel, aba Alunos, botão **Nova senha**.
 - **Teoria musical por estágios:** todo aluno começa no estágio 1. Quando passar na prova, a professora toca em **Passou no estágio N** e o próximo estágio libera.
+
+## Atualização: horários e agenda (dez/2026)
+Se o projeto já estava ligado antes, rode esta linha uma vez no **SQL Editor**:
+```sql
+alter table public.alunos add column if not exists horarios jsonb not null default '[]'::jsonb;
+```
+Depois disso, a ficha do aluno ganha "Horário das aulas" e o painel ganha a aba **Agenda**.
