@@ -104,6 +104,15 @@
       lista.innerHTML = daqui.length ? daqui.map(cartao).join("") : vazio();
     }
     lista.querySelectorAll("[data-arq]").forEach((b) => b.onclick = () => abrirArquivo(b.dataset.arq));
+    lista.querySelectorAll("[data-video]").forEach((b) => b.onclick = async () => {
+      b.disabled = true;
+      const { data, error } = await sb.storage.from("materiais").createSignedUrl(b.dataset.video, 60 * 60 * 6);
+      if (error || !data) { b.disabled = false; return toast("Não deu para abrir o vídeo. " + traduzErro(error), true); }
+      const v = document.createElement("video");
+      v.src = data.signedUrl; v.controls = true; v.autoplay = true; v.playsInline = true; v.preload = "auto";
+      v.setAttribute("controlsList", "nodownload");
+      b.replaceWith(v);
+    });
   }
 
   function vazio() {
@@ -112,6 +121,15 @@
 
   function cartao(a) {
     const c = INSTR[a.instrumento] || INSTR.teoria;
+    const ehVideo = /\.(mp4|m4v|mov|webm)$/i.test(a.arquivo_nome || a.arquivo_path || "");
+    if (a.arquivo_path && ehVideo) {
+      return `<article class="aula" style="--c:${c.cor}">
+        <div class="aula__cab"><h2>${esc(a.titulo)}</h2></div>
+        ${a.descricao ? `<p class="desc">${esc(a.descricao)}</p>` : ""}
+        ${videoHtml(a.video_url, a.titulo)}
+        <div class="video"><button type="button" data-video="${esc(a.arquivo_path)}" aria-label="Assistir o vídeo: ${esc(a.titulo)}"><span><svg width="26" height="26" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span></button></div>
+      </article>`;
+    }
     const pdf = a.arquivo_path ? `<button type="button" class="btn btn--primary btn--small" data-arq="${esc(a.arquivo_path)}">📄 Abrir ${esc(/\.pdf$/i.test(a.arquivo_nome || "") ? "PDF" : "arquivo")}</button>` : "";
     return `<article class="aula" style="--c:${c.cor}">
       <div class="aula__cab"><h2>${esc(a.titulo)}</h2></div>

@@ -23,6 +23,8 @@ create table if not exists public.alunos (
   criado_em    timestamptz not null default now()
 );
 alter table public.alunos add column if not exists estagio_teoria int not null default 1;
+-- Horários das aulas, ex.: [{"dia":2,"inicio":"15:00","duracao":60}] (dia 1 = segunda ... 7 = domingo)
+alter table public.alunos add column if not exists horarios jsonb not null default '[]'::jsonb;
 
 -- Aulas e materiais
 create table if not exists public.aulas (

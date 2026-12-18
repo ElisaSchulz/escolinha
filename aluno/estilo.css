@@ -52,7 +52,7 @@ img { max-width: 100%; display: block; }
 .campo { display: grid; gap: 6px; }
 .campo label, .rotulo { font-weight: 600; font-size: .9rem; }
 .campo .dica { font-size: .85rem; color: var(--muted); }
-input[type=email], input[type=password], input[type=text], input[type=url], input[type=search], select, textarea {
+input[type=email], input[type=password], input[type=text], input[type=url], input[type=search], input[type=time], input[type=number], select, textarea {
   font: 500 1rem var(--sans); color: var(--ink); background: #fff; border: 1.5px solid var(--line); border-radius: 14px; padding: 12px 14px; width: 100%; min-height: 48px;
 }
 textarea { min-height: 96px; resize: vertical; }
@@ -85,7 +85,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--i
 .tag .pt { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--coral)); }
 .aula .desc { color: var(--ink-2); white-space: pre-line; }
 .video { position: relative; aspect-ratio: 16/9; border-radius: 14px; overflow: hidden; background: var(--ink); }
-.video iframe, .video button { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video iframe, .video button, .video video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .video button { cursor: pointer; padding: 0; background: var(--ink) center/cover no-repeat; display: grid; place-items: center; }
 .video button span { width: 68px; height: 68px; border-radius: 50%; background: var(--coral); display: grid; place-items: center; box-shadow: 0 10px 24px -8px rgba(0,0,0,.6); }
 .vazio { text-align: center; color: var(--muted); padding: 48px 16px; border: 2px dashed var(--line); border-radius: 20px; display: grid; gap: 6px; }
@@ -123,3 +123,34 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--i
 dialog { border: 0; border-radius: 8px; padding: 22px; width: min(520px, calc(100% - 32px)); max-height: calc(100% - 32px); color: var(--ink); background: var(--paper); box-shadow: 0 30px 60px -20px rgba(0,0,0,.5); }
 dialog::backdrop { background: rgba(31,29,26,.45); }
 dialog form { display: grid; gap: 14px; }
+
+/* horários no formulário do aluno */
+.horarios { display: grid; gap: 8px; }
+.horarios:empty { display: none; }
+.horario { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: "dia dia dia" "ini dur tirar"; gap: 6px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.horario [data-h-dia] { grid-area: dia; } .horario [data-h-ini] { grid-area: ini; } .horario [data-h-dur] { grid-area: dur; } .horario [data-h-tirar] { grid-area: tirar; }
+@media (min-width: 560px) { .horario { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: "dia ini dur tirar"; } }
+.horario select, .horario input { padding: 10px 8px; min-height: 44px; }
+
+/* agenda semanal */
+.ag-grade { display: none; }
+.ag-lista { display: grid; gap: 10px; }
+.ag-item { display: flex; gap: 14px; align-items: flex-start; text-align: left; font: inherit; color: inherit; cursor: pointer; border-left: 5px solid var(--c); width: 100%; }
+.ag-item:hover { background: var(--paper); }
+.ag-hora { font-family: var(--serif); font-size: 1.2rem; font-weight: 600; line-height: 1.1; min-width: 58px; display: grid; }
+.ag-hora small { font-family: var(--sans); font-size: .8rem; font-weight: 500; color: var(--muted); }
+.ag-info { display: grid; gap: 6px; min-width: 0; }
+@media (min-width: 760px) {
+  .ag-lista { display: none; }
+  .ag-grade { display: grid; grid-template-columns: 44px repeat(var(--dias), minmax(0, 1fr)); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px 14px 4px; }
+  .ag-cab { font-weight: 600; font-size: .9rem; text-align: center; padding: 4px 0 10px; color: var(--ink-2); }
+  .ag-horas { position: relative; }
+  .ag-horas span { position: absolute; right: 8px; transform: translateY(-50%); font-size: .75rem; color: var(--muted); }
+  .ag-dia { position: relative; border-left: 1px solid var(--line); background-image: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px var(--px)); }
+  .ag-bloco { position: absolute; margin-left: 2px; border: 0; border-left: 4px solid var(--c); border-radius: 4px; background: color-mix(in srgb, var(--c) 14%, #fff); color: var(--ink); text-align: left; padding: 3px 6px; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; font: 500 .78rem/1.2 var(--sans); }
+  .ag-bloco b { font-weight: 600; font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ag-bloco span { color: var(--ink-2); }
+  .ag-bloco:hover { background: color-mix(in srgb, var(--c) 26%, #fff); }
+  .ag-bloco--curto { flex-direction: row; align-items: center; gap: 6px; padding-block: 0; }
+  .ag-bloco--conflito { outline: 2px solid var(--erro); outline-offset: -2px; }
+}
