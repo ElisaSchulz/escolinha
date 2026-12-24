@@ -428,7 +428,7 @@
   </section>
 
   <section class="step" id="step4">
-    <h2><span class="num">4</span> Confira e baixe a imagem</h2>
+    <h2><span class="num">4</span> Confira e baixe</h2>
     <p class="empty" id="emptyNote">Depois de montar o rodízio, ele aparece aqui.</p>
     <div id="result" hidden>
       <div style="display:flex; flex-direction:column; gap:16px">
@@ -446,6 +446,7 @@
           <label>Limpeza/Escala <input type="text" id="limpeza"></label>
         </div>
         <button type="button" class="primary big" id="btnPng">⬇ Baixar imagem do rodízio</button>
+        <button type="button" class="big" id="btnPdf">⬇ Baixar em PDF</button>
       </div>
     </div>
   </section>
@@ -470,8 +471,10 @@
   <div class="back" id="pngBack"></div>
   <div class="box" role="dialog" aria-modal="true" aria-labelledby="pngTitle">
     <h3 id="pngTitle">Sua imagem está pronta</h3>
-    <p>Toque em <b>Salvar imagem</b>. No celular, você também pode tocar e segurar a imagem
+    <p id="pngHelp">Toque em <b>Salvar imagem</b>. No celular, você também pode tocar e segurar a imagem
     para salvar, ou usar <b>Compartilhar</b> para mandar direto no WhatsApp.</p>
+    <p id="pdfHelp" hidden>Toque em <b>Salvar PDF</b>. No celular, você também pode usar <b>Compartilhar</b>
+    para mandar no WhatsApp, guardar nos arquivos ou imprimir. O PDF sai em uma folha A4.</p>
     <div class="imgbox"><img id="pngImg" alt="Rodízio gerado"></div>
     <div class="actions">
       <a id="pngSave" class="btn">⬇ Salvar imagem</a>
@@ -1204,7 +1207,7 @@ $("ensaio").addEventListener("input", () => { const s = sched(); if (s) { s.ensa
 $("limpeza").addEventListener("input", () => { const s = sched(); if (s) { s.limpeza = $("limpeza").value; save(); } });
 
 /* ============================================================
-   Imagem PNG (desenhada em canvas — funciona offline)
+   Imagem PNG e PDF (desenhados em canvas — funciona offline)
 ============================================================ */
 function tint(hex, amount) {
   const n = parseInt(hex.slice(1), 16);
@@ -1255,14 +1258,14 @@ function drawTable(g, color, cols, rows, y, W, PAD, headRowH, rowH) {
 
 function pngDate(day) { return fmtDay(day) + " · " + WEEKDAYS_SHORT[wdOf(day)]; }
 
-function downloadPng() {
+// Desenha a folha do rodízio, usada tanto na imagem quanto no PDF.
+function drawSheet(SCALE) {
   const s = sched(), c = church();
-  if (!s) return;
   const color = c.color;
   const showRjm = c.rjm && s.rjmRows && s.rjmRows.length;
   const days = s.days || c.days;
 
-  const SCALE = 2, W = 700, PAD = 28;
+  const W = 700, PAD = 28;
   const cols = c.suplente ? ["Data", "Meia Hora", "Culto", "Suplente"] : ["Data", "Meia Hora", "Culto"];
   const rowH = 50, headRowH = 42, titleH = 104, sectionH = 58;
 
@@ -1330,22 +1333,89 @@ function downloadPng() {
     });
   }
 
-  const name = "RODIZIO_" + c.name.replace(/\s+/g, "_").toUpperCase() + "_" +
-    monthName().toUpperCase() + "_" + state.year + ".png";
-  cv.toBlob(blob => openPngModal(blob, name), "image/png");
+  return cv;
 }
 
-let pngUrl = null;
-function openPngModal(blob, name) {
-  if (pngUrl) URL.revokeObjectURL(pngUrl);
-  pngUrl = URL.createObjectURL(blob);
-  $("pngImg").src = pngUrl;
-  $("pngSave").href = pngUrl;
+function fileName(ext) {
+  return "RODIZIO_" + church().name.replace(/\s+/g, "_").toUpperCase() + "_" +
+    monthName().toUpperCase() + "_" + state.year + "." + ext;
+}
+
+function downloadPng() {
+  if (!sched()) return;
+  drawSheet(2).toBlob(blob => openFileModal(blob, fileName("png"), blob), "image/png");
+}
+
+// Monta um PDF de uma folha A4 em pé com a imagem (JPEG) centralizada e inteira na página.
+function buildPdf(jpeg, imgW, imgH) {
+  const A4W = 595.28, A4H = 841.89, MARGIN = 24;
+  const k = Math.min((A4W - 2 * MARGIN) / imgW, (A4H - 2 * MARGIN) / imgH);
+  const w = imgW * k, h = imgH * k;
+  const n = v => v.toFixed(2);
+  const draw = "q " + n(w) + " 0 0 " + n(h) + " " + n((A4W - w) / 2) + " " + n(A4H - MARGIN - h) + " cm /Im0 Do Q";
+
+  const enc = new TextEncoder();
+  const parts = [], offsets = [];
+  let size = 0;
+  const put = data => {
+    const bytes = typeof data === "string" ? enc.encode(data) : data;
+    parts.push(bytes);
+    size += bytes.length;
+  };
+  const obj = (dict, stream) => {
+    offsets.push(size);
+    put(offsets.length + " 0 obj\n" + dict + "\n");
+    if (stream) { put("stream\n"); put(stream); put("\nendstream\n"); }
+    put("endobj\n");
+  };
+
+  put("%PDF-1.4\n");
+  put(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a])); // marca o arquivo como binário
+  obj("<< /Type /Catalog /Pages 2 0 R >>");
+  obj("<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+  obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + A4W + " " + A4H + "] " +
+    "/Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>");
+  obj("<< /Length " + draw.length + " >>", draw);
+  obj("<< /Type /XObject /Subtype /Image /Width " + imgW + " /Height " + imgH +
+    " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + jpeg.length + " >>", jpeg);
+
+  const xref = size;
+  put("xref\n0 " + (offsets.length + 1) + "\n0000000000 65535 f \n" +
+    offsets.map(o => String(o).padStart(10, "0") + " 00000 n \n").join(""));
+  put("trailer\n<< /Size " + (offsets.length + 1) + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF\n");
+  return new Blob(parts, { type: "application/pdf" });
+}
+
+function downloadPdf() {
+  if (!sched()) return;
+  const cv = drawSheet(3), name = fileName("pdf");
+  cv.toBlob(jpg => {
+    const reader = new FileReader();
+    reader.onload = () =>
+      openFileModal(buildPdf(new Uint8Array(reader.result), cv.width, cv.height), name, jpg);
+    reader.readAsArrayBuffer(jpg);
+  }, "image/jpeg", .92);
+}
+
+let fileUrls = [];
+// blob: arquivo a salvar; preview: imagem mostrada na janela.
+function openFileModal(blob, name, preview) {
+  const isPdf = blob.type === "application/pdf";
+  fileUrls.forEach(u => URL.revokeObjectURL(u));
+  const url = URL.createObjectURL(blob);
+  const previewUrl = preview === blob ? url : URL.createObjectURL(preview);
+  fileUrls = [url, previewUrl];
+  $("pngTitle").textContent = isPdf ? "Seu PDF está pronto" : "Sua imagem está pronta";
+  $("pngHelp").hidden = isPdf;
+  $("pdfHelp").hidden = !isPdf;
+  $("pngImg").src = previewUrl;
+  $("pngSave").textContent = isPdf ? "⬇ Salvar PDF" : "⬇ Salvar imagem";
+  $("pngSave").href = url;
   $("pngSave").download = name;
 
   const shareBtn = $("pngShare");
   let file = null;
-  try { file = new File([blob], name, { type: "image/png" }); } catch (e) { /* navegador antigo */ }
+  try { file = new File([blob], name, { type: blob.type }); } catch (e) { /* navegador antigo */ }
   if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
     shareBtn.hidden = false;
     shareBtn.onclick = () => navigator.share({ files: [file] }).catch(() => {});
@@ -1360,6 +1430,7 @@ $("pngClose").addEventListener("click", closePngModal);
 $("pngBack").addEventListener("click", closePngModal);
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("pngModal").hidden) closePngModal(); });
 $("btnPng").addEventListener("click", downloadPng);
+$("btnPdf").addEventListener("click", downloadPdf);
 
 /* ============================================================
    Início

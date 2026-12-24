@@ -22,7 +22,7 @@ Ferramenta para montar o rodízio mensal de organistas das igrejas (culto + Reun
 1. **Escolha a igreja** — as 7 igrejas já vêm cadastradas, cada uma com sua cor. Para mudar organistas, dias de culto ou a cor, toque em "Mudar organistas, dias de culto ou cor". Dá para adicionar igrejas em "+ Nova igreja".
 2. **Escolha o mês** com as setas ◀ ▶.
 3. **Monte o rodízio** — quem começa já vem escolhido para continuar de onde parou no mês anterior.
-4. **Confira e baixe a imagem** — toque em qualquer nome para trocar a organista, remova ou inclua datas, preencha Ensaio e Limpeza e toque em "Baixar imagem do rodízio".
+4. **Confira e baixe** — toque em qualquer nome para trocar a organista, remova ou inclua datas, preencha Ensaio e Limpeza e toque em "Baixar imagem do rodízio" ou em "Baixar em PDF" (uma folha A4, boa para imprimir).
 
 Tudo fica salvo automaticamente no próprio aparelho.
 
