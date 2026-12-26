@@ -27,3 +27,10 @@ Ferramenta para montar o rodízio mensal de organistas das igrejas (culto + Reun
 Tudo fica salvo automaticamente no próprio aparelho.
 
 **Tutorial:** https://elisaschulz.github.io/escolinha/tutorial.html (também pelo botão "Como usar", no topo do app). Há uma versão em PDF em `tutorial/como-usar-rodizio.pdf` para imprimir ou mandar no WhatsApp.
+
+### Versões de uma igreja só
+
+Para quem ajuda só com uma igreja. Não trazem as outras igrejas nem link para o app completo, e cada uma salva os dados à parte. São cópias do `rodizio.html`: melhorias feitas lá precisam ser repetidas nelas.
+
+- **Boa Vista:** https://elisaschulz.github.io/escolinha/boa-vista.html
+- **Campos Elíseos:** https://elisaschulz.github.io/escolinha/campos-eliseos.html
