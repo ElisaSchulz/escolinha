@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Rodízio de Organistas · Boa Vista</title>
+<style>
+  :root {
+    --ink: #22202a;
+    --paper: #f4f3f0;
+    --card: #ffffff;
+    --muted: #5f5b69;
+    --line: #dcd8e1;
+    --soft: #f0eef3;
+    --danger: #b3261e;
+    --c: #1d5fa6; /* cor da igreja (trocada pelo script) */
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ink: #eeecf3;
+      --paper: #16151b;
+      --card: #221f2a;
+      --muted: #aaa5b6;
+      --line: #3a3644;
+      --soft: #2a2733;
+      --danger: #f2a29b;
+    }
+  }
+  :root[data-theme="dark"] {
+    --ink: #eeecf3;
+    --paper: #16151b;
+    --card: #221f2a;
+    --muted: #aaa5b6;
+    --line: #3a3644;
+    --soft: #2a2733;
+    --danger: #f2a29b;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { font-size: 18px; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: -apple-system, "Segoe UI", Roboto, Ubuntu, Arial, sans-serif;
+    line-height: 1.5;
+  }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--c); outline-offset: 2px; }
+
+  header.top { background: #2b2150; color: #fff7ee; padding: 22px 16px; }
+  header.top .in {
+    max-width: 760px; margin: 0 auto;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px;
+  }
+  header.top h1 { font: 700 1.6rem/1.2 Georgia, "Times New Roman", serif; }
+  header.top p { opacity: .85; margin-top: 6px; }
+
+  main {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 20px 16px 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .step {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .step h2 { display: flex; align-items: center; gap: 12px; font-size: 1.25rem; line-height: 1.3; text-wrap: balance; }
+  .num {
+    flex: none;
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    background: var(--c);
+    color: #fff;
+    display: grid; place-items: center;
+    font-size: 1.05rem; font-weight: 700;
+  }
+  .hint { color: var(--muted); font-size: .95rem; }
+  footer { text-align: center; color: var(--muted); font-size: .9rem; padding: 0 16px 32px; }
+
+  button {
+    cursor: pointer;
+    min-height: 48px;
+    padding: 10px 18px;
+    border-radius: 10px;
+    border: 2px solid var(--line);
+    background: var(--card);
+    font-weight: 600;
+  }
+  button:hover { border-color: var(--c); }
+  button.primary { background: var(--c); border-color: var(--c); color: #fff; font-weight: 700; }
+  button.primary:hover { filter: brightness(1.12); }
+  button.big { width: 100%; min-height: 60px; font-size: 1.15rem; }
+  button.danger { color: var(--danger); }
+  button.danger:hover { border-color: var(--danger); }
+  button.danger-fill { background: #b3261e; border-color: #b3261e; color: #fff; }
+
+  select, input[type=text], textarea {
+    width: 100%;
+    min-height: 48px;
+    padding: 10px 12px;
+    border: 2px solid var(--line);
+    border-radius: 10px;
+    background: var(--card);
+  }
+  textarea { min-height: 220px; resize: vertical; line-height: 1.6; }
+  textarea.short { min-height: 96px; }
+
+  /* ---------- passo 1: organistas ---------- */
+  details.settings { border: 2px solid var(--line); border-radius: 12px; }
+  details.settings > summary {
+    cursor: pointer;
+    list-style: none;
+    display: flex; align-items: center; gap: 10px;
+    min-height: 56px;
+    padding: 12px 16px;
+    font-weight: 600;
+  }
+  details.settings > summary::-webkit-details-marker { display: none; }
+  details.settings > summary::before { content: "▸"; color: var(--c); font-size: 1.2em; transition: transform .15s; }
+  details.settings[open] > summary::before { transform: rotate(90deg); }
+  .settings-body {
+    border-top: 1px solid var(--line);
+    padding: 18px 16px 20px;
+    display: flex; flex-direction: column; gap: 22px;
+  }
+  .field { display: flex; flex-direction: column; gap: 8px; }
+  .field > .label { font-weight: 700; }
+  .days { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    display: flex; align-items: center; gap: 8px;
+    min-height: 48px;
+    padding: 8px 16px;
+    border: 2px solid var(--line);
+    border-radius: 999px;
+    cursor: pointer;
+    user-select: none;
+    font-weight: 600;
+  }
+  .chip input { width: 20px; height: 20px; accent-color: var(--c); }
+  .chip:has(input:checked) {
+    border-color: var(--c);
+    background: var(--soft);
+    background: color-mix(in srgb, var(--c) 14%, var(--card));
+  }
+  .check { display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; font-weight: 600; }
+  .check input { flex: none; width: 24px; height: 24px; accent-color: var(--c); }
+  .swatches { display: flex; flex-wrap: wrap; gap: 12px; }
+  .swatch { position: relative; width: 46px; height: 46px; cursor: pointer; }
+  .swatch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .swatch span { display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--sc); }
+  .swatch input:checked + span { box-shadow: 0 0 0 3px var(--card), 0 0 0 6px var(--sc); }
+  .swatch input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 7px; }
+  .settings-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+  /* ---------- passo 2: mês ---------- */
+  .month-nav { display: flex; align-items: center; gap: 12px; }
+  .month-nav button { flex: none; width: 60px; height: 60px; padding: 0; font-size: 1.3rem; }
+  .month-nav .label { flex: 1; text-align: center; font-size: 1.45rem; font-weight: 700; }
+
+  /* ---------- passo 3 ---------- */
+  .start-field { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+  .start-field .hint { font-weight: 400; }
+  .leave-note {
+    border-radius: 10px;
+    padding: 12px 14px;
+    background: var(--soft);
+    background: color-mix(in srgb, var(--c) 12%, var(--card));
+    font-weight: 600;
+  }
+  .msg {
+    border: 2px solid var(--danger);
+    color: var(--danger);
+    background: var(--soft);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-weight: 600;
+  }
+
+  /* ---------- passo 4: folha ---------- */
+  .empty { color: var(--muted); }
+  .sheet {
+    --card: #ffffff;
+    --ink: #241d3d;
+    --line: #dcd8e1;
+    --danger: #b3261e;
+    background: #ffffff;
+    color: #241d3d;
+    border: 1px solid #dcd8e1;
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .sheet .banner { background: var(--c); color: #fff; border-radius: 10px; padding: 14px 16px; text-align: center; }
+  .sheet .banner h3 { font: 700 1.35rem/1.2 Georgia, "Times New Roman", serif; text-wrap: balance; }
+  .sheet .banner div { font-size: .95rem; opacity: .9; margin-top: 2px; }
+  .sheet table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  .sheet th {
+    text-align: left;
+    font-size: .8rem;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--c);
+    border-bottom: 2px solid var(--c);
+    padding: 6px;
+  }
+  .sheet td { padding: 6px; border-bottom: 1px solid #ece9f0; vertical-align: middle; }
+  .sheet tbody tr:nth-child(even) td { background: #f7f5fa; }
+  .sheet td.date { width: 1%; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .sheet td.date small { display: block; color: #5f5b69; font-size: .85rem; }
+  .sheet td select { min-height: 44px; padding: 6px 8px; border-width: 1px; }
+  .sheet td.rm { width: 1%; }
+  .sheet td.rm button {
+    min-height: 40px;
+    padding: 4px 10px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #5f5b69;
+    font-size: .85rem;
+    font-weight: 600;
+  }
+  .sheet td.rm button:hover { color: #b3261e; border-color: #b3261e; }
+  .sheet .section {
+    margin-top: 20px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: #f0eef3;
+    background: color-mix(in srgb, var(--c) 14%, #ffffff);
+    color: var(--c);
+    font-weight: 700;
+    font-size: .9rem;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+  @media (max-width: 560px) {
+    .step { padding: 16px 14px; }
+    .sheet { padding: 10px; }
+    .sheet table, .sheet tbody, .sheet tr, .sheet td { display: block; width: 100%; }
+    .sheet thead { display: none; }
+    .sheet tbody tr { position: relative; padding: 8px 6px; border-bottom: 1px solid #ece9f0; }
+    .sheet tbody tr:nth-child(even) { background: #f7f5fa; }
+    .sheet tbody tr:nth-child(even) td { background: transparent; }
+    .sheet td { border: 0; padding: 3px 0; }
+    .sheet td.date { width: auto; font-size: 1.05rem; padding-right: 100px; }
+    .sheet td.date small { display: inline; margin-left: 6px; font-size: 1rem; }
+    .sheet td.name { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 8px; }
+    .sheet td.name::before { content: attr(data-label); color: #5f5b69; font-size: .9rem; font-weight: 600; }
+    .sheet td.rm { position: absolute; top: 4px; right: 4px; width: auto; padding: 0; }
+  }
+
+  .add-row { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+  .inline { display: flex; gap: 10px; }
+  .inline select { flex: 1; min-width: 0; }
+  .notes { display: flex; flex-direction: column; gap: 12px; }
+  .notes label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+
+  /* ---------- janelas ---------- */
+  .modal { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .modal .back { position: absolute; inset: 0; background: rgba(20, 16, 35, .6); }
+  .modal .box {
+    position: relative;
+    width: 100%;
+    max-width: 520px;
+    max-height: 92vh;
+    overflow: auto;
+    display: flex; flex-direction: column; gap: 14px;
+    padding: 22px;
+    border-radius: 14px;
+    background: var(--card);
+    color: var(--ink);
+  }
+  .modal h3 { font-size: 1.25rem; text-wrap: balance; }
+  .modal .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .modal .actions > * { flex: 1 1 160px; }
+  #pngModal .box { max-width: 640px; }
+  #pngModal .imgbox { flex: 1 1 auto; min-height: 0; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+  #pngModal img { display: block; width: 100%; height: auto; }
+  a.btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 48px;
+    padding: 10px 18px;
+    border-radius: 10px;
+    background: var(--c);
+    color: #fff;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <div>
+      <h1>Rodízio de Organistas · Boa Vista</h1>
+      <p>Monte o rodízio do mês em 4 passos.</p>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="step">
+    <h2><span class="num">1</span> Confira as organistas</h2>
+    <p class="hint">Se a lista mudou, ou se alguém está de licença, toque abaixo. Se está tudo igual, siga para o passo 2.</p>
+
+    <details class="settings" id="settings">
+      <summary><span>Mudar organistas, dias de culto ou cor</span></summary>
+      <div class="settings-body">
+        <div class="field">
+          <span class="label">Dias de culto</span>
+          <div class="days" id="daysBox"></div>
+        </div>
+
+        <label class="field">
+          <span class="label">Organistas do culto</span>
+          <span class="hint">Escreva um nome por linha, na ordem do rodízio.</span>
+          <textarea id="organistas"></textarea>
+        </label>
+
+        <div class="field">
+          <span class="label">Organistas de licença</span>
+          <span class="hint">Marque quem está afastada por um tempo. Nos dias dela, entra outra organista,
+          com a letra dela ao lado do nome. Por exemplo: Helena (R). Quando ela voltar, é só desmarcar.</span>
+          <div class="days" id="leaveBox"></div>
+        </div>
+
+        <label class="field">
+          <span class="label">Substituta fixa (fora do rodízio)</span>
+          <span class="hint">Organista que não entra no rodízio, mas cobre quem falta. Ela é a primeira
+          escolhida no lugar de quem está de licença. Se houver mais de uma, escreva um nome por linha.</span>
+          <textarea id="substitutas" class="short"></textarea>
+        </label>
+
+        <div class="field">
+          <label class="check"><input type="checkbox" id="umaFora"> Uma organista fica de fora a cada mês</label>
+          <span class="hint">Segue a ordem da lista, uma por mês. Assim as organistas não ficam sempre
+          tocando no mesmo dia da semana.</span>
+        </div>
+
+        <label class="check"><input type="checkbox" id="hasSuplente"> Tem organista suplente</label>
+        <label class="check"><input type="checkbox" id="hasRjm"> Tem Reunião de Jovens e Menores aos domingos</label>
+
+        <label class="field" id="rjmField">
+          <span class="label">Organistas da Reunião de Jovens</span>
+          <span class="hint">Um nome por linha, na ordem do rodízio.</span>
+          <textarea id="rjmOrganistas"></textarea>
+        </label>
+
+        <div class="field">
+          <span class="label">Cor da igreja</span>
+          <div class="swatches" id="swatches"></div>
+        </div>
+
+        <div class="settings-actions">
+          <button type="button" id="btnCloseSettings">Pronto</button>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <section class="step">
+    <h2><span class="num">2</span> Escolha o mês</h2>
+    <div class="month-nav">
+      <button type="button" id="prevMonth" aria-label="Mês anterior">◀</button>
+      <div class="label" id="monthLabel" aria-live="polite"></div>
+      <button type="button" id="nextMonth" aria-label="Próximo mês">▶</button>
+    </div>
+  </section>
+
+  <section class="step">
+    <h2><span class="num">3</span> Monte o rodízio</h2>
+    <div class="start-field" id="foraRow">
+      <label for="foraSel">Quem fica de fora este mês</label>
+      <select id="foraSel"></select>
+      <span class="hint" id="foraHint"></span>
+    </div>
+    <label class="start-field">
+      Quem faz a meia hora do primeiro culto do mês
+      <select id="startCulto"></select>
+    </label>
+    <label class="start-field" id="startRjmRow">
+      Quem toca na primeira Reunião de Jovens do mês
+      <select id="startRjm"></select>
+    </label>
+    <p class="hint" id="startHint">Já escolhido para continuar de onde parou no mês anterior.</p>
+    <p class="leave-note" id="leaveHint" hidden></p>
+    <div class="msg" id="msg" role="alert" hidden></div>
+    <button type="button" class="primary big" id="btnGenerate"></button>
+  </section>
+
+  <section class="step" id="step4">
+    <h2><span class="num">4</span> Confira e baixe</h2>
+    <p class="empty" id="emptyNote">Depois de montar o rodízio, ele aparece aqui.</p>
+    <div id="result" hidden>
+      <div style="display:flex; flex-direction:column; gap:16px">
+        <p class="hint">Para trocar uma organista, toque no nome dela e escolha outra.</p>
+        <div class="sheet" id="sheet"></div>
+        <label class="add-row" for="addDay">
+          Incluir outra data de culto
+          <span class="inline">
+            <select id="addDay"></select>
+            <button type="button" id="btnAddDay">Incluir</button>
+          </span>
+        </label>
+        <div class="notes">
+          <label>Ensaio <input type="text" id="ensaio" placeholder="Ex.: sábado 15/08, às 17h"></label>
+          <label>Limpeza/Escala <input type="text" id="limpeza"></label>
+        </div>
+        <button type="button" class="primary big" id="btnPng">⬇ Baixar imagem do rodízio</button>
+        <button type="button" class="big" id="btnPdf">⬇ Baixar em PDF</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>Tudo é salvo automaticamente neste aparelho.</footer>
+
+<div class="modal" id="dlg" hidden>
+  <div class="back" id="dlgBack"></div>
+  <div class="box" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+    <h3 id="dlgTitle"></h3>
+    <p id="dlgText"></p>
+    <input type="text" id="dlgInput" autocomplete="off" hidden>
+    <div class="actions">
+      <button type="button" id="dlgCancel"></button>
+      <button type="button" class="primary" id="dlgOk"></button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="pngModal" hidden>
+  <div class="back" id="pngBack"></div>
+  <div class="box" role="dialog" aria-modal="true" aria-labelledby="pngTitle">
+    <h3 id="pngTitle">Sua imagem está pronta</h3>
+    <p id="pngHelp">Toque em <b>Salvar imagem</b>. No celular, você também pode tocar e segurar a imagem
+    para salvar, ou usar <b>Compartilhar</b> para mandar direto no WhatsApp.</p>
+    <p id="pdfHelp" hidden>Toque em <b>Salvar PDF</b>. No celular, você também pode usar <b>Compartilhar</b>
+    para mandar no WhatsApp, guardar nos arquivos ou imprimir. O PDF sai em uma folha A4.</p>
+    <div class="imgbox"><img id="pngImg" alt="Rodízio gerado"></div>
+    <div class="actions">
+      <a id="pngSave" class="btn">⬇ Salvar imagem</a>
+      <button type="button" id="pngShare" hidden>Compartilhar…</button>
+      <button type="button" id="pngClose">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   Dados
+============================================================ */
+const STORE_KEY = "rodizio-boa-vista-v1";
+const WEEKDAYS_SHORT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const WEEKDAYS_CHIP = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+const MONTHS = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+const PALETTE = [
+  ["#1d5fa6", "Azul"], ["#96283f", "Bordô"], ["#8a6200", "Dourado"], ["#6a3d9a", "Roxo"],
+  ["#0b6e78", "Azul-petróleo"], ["#2b7a46", "Verde"], ["#b04a12", "Laranja"],
+  ["#455a64", "Cinza"], ["#a02a7a", "Magenta"], ["#5d6b12", "Oliva"]
+];
+
+function defaultChurches() {
+  return [
+    { id: "boa-vista", name: "Boa Vista", color: "#1d5fa6", days: [0,4], umaFora: true,
+      organistas: ["Elaine","Helena","Elcivani","Luciana","Rita","Rute","Juciele","Andreza","Maria","Gislaine"],
+      suplente: false, rjm: true,
+      rjmOrganistas: ["Elaine","Helena","Luciana","Rita","Rute","Juciele","Gislaine"] },
+  ];
+}
+
+let state = load();
+
+function load() {
+  let st = null;
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) st = JSON.parse(raw);
+  } catch (e) { /* armazenamento indisponível: segue com o padrão */ }
+
+  if (!st || !Array.isArray(st.churches) || !st.churches.length) {
+    const next = new Date();
+    next.setDate(1);
+    next.setMonth(next.getMonth() + 1);
+    st = { churches: defaultChurches(), selected: "boa-vista",
+           month: next.getMonth(), year: next.getFullYear(), schedules: {} };
+  }
+  st.schedules = st.schedules || {};
+  return st;
+}
+
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* ignora */ }
+}
+
+function church() { return state.churches.find(c => c.id === state.selected) || state.churches[0]; }
+function keyFor(id, y, m) { return id + "|" + y + "-" + m; }
+function sched() { return state.schedules[keyFor(church().id, state.year, state.month)]; }
+function prevSched() {
+  let m = state.month - 1, y = state.year;
+  if (m < 0) { m = 11; y--; }
+  return state.schedules[keyFor(church().id, y, m)];
+}
+function monthName() { return MONTHS[state.month]; }
+function parseLines(text) { return text.split("\n").map(s => s.trim()).filter(Boolean); }
+function leaveOf(c) { return c.licenca || []; }
+function subsOf(c) { return [...new Set(c.substitutas || [])].filter(n => !c.organistas.includes(n)); }
+function baseName(n) { return (n || "").replace(/\s*\([^)]*\)\s*$/, ""); }
+function subLabel(name, away) { return name + " (" + away.charAt(0).toUpperCase() + ")"; }
+function joinNames(names) {
+  return names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " e " + names[names.length - 1];
+}
+
+// Troca, nas linhas do rodízio, quem está de licença por uma substituta.
+// A substituta fixa (fora do rodízio) vem primeiro; sem ela, entra quem
+// tem menos vezes no mês, não está no mesmo culto e, se possível, não toca
+// no culto anterior nem no seguinte. O nome original fica em row.orig para
+// o mês seguinte continuar o rodízio do ponto certo.
+function fillLeave(rows, fields, list, leave, subs) {
+  if (!leave.length) return;
+  subs = subs || [];
+  const count = {};
+  rows.forEach(r => fields.forEach(f => {
+    const n = baseName(r[f]);
+    if (n && !leave.includes(n)) count[n] = (count[n] || 0) + 1;
+  }));
+  rows.forEach((r, i) => fields.forEach(f => {
+    const away = r[f];
+    if (!leave.includes(away)) return;
+    const inRow = fields.map(g => baseName(r[g]));
+    const near = [rows[i - 1], rows[i + 1]].filter(Boolean).flatMap(x => fields.map(g => baseName(x[g])));
+    const from = list.indexOf(away);
+    const dist = n => (list.indexOf(n) - from + list.length) % list.length;
+    r.orig = r.orig || {};
+    r.orig[f] = away;
+    const fixed = subs.filter(n => !inRow.includes(n)).sort((a, b) => (count[a] || 0) - (count[b] || 0));
+    const cands = list.filter(n => !leave.includes(n) && !inRow.includes(n));
+    cands.sort((a, b) => (count[a] || 0) - (count[b] || 0) ||
+      Number(near.includes(a)) - Number(near.includes(b)) || dist(a) - dist(b));
+    const pick = fixed[0] || cands[0];
+    if (!pick) { r[f] = ""; return; }
+    count[pick] = (count[pick] || 0) + 1;
+    r[f] = subLabel(pick, away);
+  }));
+}
+
+// Nome de quem ocupa esta posição no rodízio (a titular, se houve substituição).
+function slotName(row, field, list) {
+  const n = (row.orig && row.orig[field]) || row[field];
+  return list.includes(n) ? n : baseName(n);
+}
+function fmtDay(day) { return String(day).padStart(2, "0") + "/" + String(state.month + 1).padStart(2, "0"); }
+function wdOf(day) { return new Date(state.year, state.month, day).getDay(); }
+
+function datesInMonth(year, month, weekdays) {
+  const out = [];
+  const d = new Date(year, month, 1);
+  while (d.getMonth() === month) {
+    if (weekdays.includes(d.getDay())) out.push(d.getDate());
+    d.setDate(d.getDate() + 1);
+  }
+  return out;
+}
+
+/* ============================================================
+   Utilidades de tela
+============================================================ */
+const $ = id => document.getElementById(id);
+function el(tag, props, children) {
+  const e = document.createElement(tag);
+  if (props) Object.assign(e, props);
+  (children || []).forEach(ch => e.append(ch));
+  return e;
+}
+
+// Janela de confirmação. Com "input", mostra uma caixa de texto e devolve o
+// texto digitado (ou null se cancelar ou deixar em branco).
+function ask(o) {
+  return new Promise(resolve => {
+    const withInput = o.input !== undefined;
+    const input = $("dlgInput");
+    $("dlgTitle").textContent = o.title;
+    $("dlgText").textContent = o.text;
+    $("dlgOk").textContent = o.ok;
+    $("dlgCancel").textContent = o.cancel || "Cancelar";
+    $("dlgOk").className = o.danger ? "danger-fill" : "primary";
+    input.hidden = !withInput;
+    input.value = withInput ? (o.input || "") : "";
+    $("dlg").hidden = false;
+    if (withInput) { input.focus(); input.select(); } else $("dlgCancel").focus();
+    const onKey = e => {
+      if (e.key === "Escape") done(false);
+      else if (e.key === "Enter" && withInput && document.activeElement === input) done(true);
+    };
+    function done(ok) {
+      $("dlg").hidden = true;
+      $("dlgOk").onclick = $("dlgCancel").onclick = $("dlgBack").onclick = null;
+      document.removeEventListener("keydown", onKey);
+      resolve(withInput ? (ok && input.value.trim() ? input.value.trim() : null) : ok);
+    }
+    $("dlgOk").onclick = () => done(true);
+    $("dlgCancel").onclick = $("dlgBack").onclick = () => done(false);
+    document.addEventListener("keydown", onKey);
+  });
+}
+
+function showMsg(text) {
+  const m = $("msg");
+  m.textContent = text;
+  m.hidden = !text;
+}
+
+function scrollToEl(node) {
+  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  node.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+}
+
+/* ============================================================
+   Passo 1: organistas e configurações
+============================================================ */
+function applyColor() { document.documentElement.style.setProperty("--c", church().color); }
+
+function renderSettings() {
+  const c = church();
+  const days = $("daysBox");
+  days.innerHTML = "";
+  WEEKDAYS_CHIP.forEach((d, i) => {
+    const cb = el("input", { type: "checkbox", checked: c.days.includes(i) });
+    cb.addEventListener("change", () => {
+      c.days = cb.checked ? [...new Set(c.days.concat(i))] : c.days.filter(x => x !== i);
+      c.days.sort((a, b) => a - b);
+      save();
+    });
+    days.append(el("label", { className: "chip" }, [cb, d]));
+  });
+
+  $("organistas").value = c.organistas.join("\n");
+  $("rjmOrganistas").value = c.rjmOrganistas.join("\n");
+  $("substitutas").value = (c.substitutas || []).join("\n");
+  renderLeave();
+  $("hasSuplente").checked = c.suplente;
+  $("umaFora").checked = !!c.umaFora;
+  $("hasRjm").checked = c.rjm;
+  $("rjmField").hidden = !c.rjm;
+
+  const sw = $("swatches");
+  sw.innerHTML = "";
+  PALETTE.forEach(([hex, nome]) => {
+    const inp = el("input", { type: "radio", name: "cor", value: hex,
+      checked: hex.toLowerCase() === c.color.toLowerCase() });
+    inp.setAttribute("aria-label", nome);
+    inp.addEventListener("change", () => {
+      c.color = hex;
+      save();
+      applyColor();
+    });
+    const lab = el("label", { className: "swatch", title: nome }, [inp, el("span")]);
+    lab.style.setProperty("--sc", hex);
+    sw.append(lab);
+  });
+}
+
+function renderLeave() {
+  const c = church();
+  const box = $("leaveBox");
+  box.innerHTML = "";
+  const names = [...new Set(c.organistas.concat(c.rjm ? c.rjmOrganistas : []))];
+  names.forEach(n => {
+    const cb = el("input", { type: "checkbox", checked: leaveOf(c).includes(n) });
+    cb.addEventListener("change", () => {
+      c.licenca = cb.checked ? [...new Set(leaveOf(c).concat(n))] : leaveOf(c).filter(x => x !== n);
+      save();
+      renderStart();
+      renderSheet();
+    });
+    box.append(el("label", { className: "chip" }, [cb, n]));
+  });
+  if (!names.length) box.append(el("span", { className: "hint", textContent: "Escreva primeiro a lista de organistas acima." }));
+}
+
+$("organistas").addEventListener("input", () => {
+  church().organistas = parseLines($("organistas").value);
+  save();
+  renderLeave();
+  renderStart();
+  renderSheet();
+});
+$("rjmOrganistas").addEventListener("input", () => {
+  church().rjmOrganistas = parseLines($("rjmOrganistas").value);
+  save();
+  renderLeave();
+  renderStart();
+  renderSheet();
+});
+$("substitutas").addEventListener("input", () => {
+  church().substitutas = parseLines($("substitutas").value);
+  save();
+  renderStart();
+  renderSheet();
+});
+$("umaFora").addEventListener("change", () => {
+  church().umaFora = $("umaFora").checked;
+  save();
+  renderStart();
+});
+$("hasSuplente").addEventListener("change", () => {
+  church().suplente = $("hasSuplente").checked;
+  save();
+  renderSheet();
+});
+$("hasRjm").addEventListener("change", () => {
+  church().rjm = $("hasRjm").checked;
+  $("rjmField").hidden = !church().rjm;
+  save();
+  renderLeave();
+  renderStart();
+  renderSheet();
+});
+$("btnCloseSettings").addEventListener("click", () => { $("settings").open = false; });
+
+/* ============================================================
+   Passo 2: mês
+============================================================ */
+function renderMonth() {
+  $("monthLabel").textContent = monthName() + " de " + state.year;
+  $("btnGenerate").textContent = (sched() ? "Montar de novo o rodízio de " : "Montar rodízio de ") + monthName();
+}
+
+function moveMonth(delta) {
+  let m = state.month + delta, y = state.year;
+  if (m < 0) { m = 11; y--; }
+  if (m > 11) { m = 0; y++; }
+  state.month = m;
+  state.year = y;
+  showMsg("");
+  save();
+  renderMonth();
+  renderStart();
+  renderSheet();
+}
+$("prevMonth").addEventListener("click", () => moveMonth(-1));
+$("nextMonth").addEventListener("click", () => moveMonth(1));
+
+/* ============================================================
+   Passo 3: montar
+============================================================ */
+function fillSelect(sel, list, value) {
+  sel.innerHTML = "";
+  list.forEach(n => sel.add(new Option(n, n)));
+  if (list.length) sel.value = list.includes(value) ? value : list[0];
+}
+
+function nextAfter(list, rows, field) {
+  if (!rows || !rows.length) return null;
+  const i = list.indexOf(slotName(rows[rows.length - 1], field, list));
+  return i >= 0 ? list[(i + 1) % list.length] : null;
+}
+
+// Quem faz a primeira meia hora do mês: quem tocou no último culto do mês
+// anterior (no rodízio, quem toca no culto faz a meia hora do culto seguinte).
+function nextStart(list, rows) {
+  if (!rows || !rows.length) return null;
+  const last = rows[rows.length - 1];
+  const culto = slotName(last, "culto", list);
+  if (list.includes(culto)) return culto;
+  const i = list.indexOf(slotName(last, "meiaHora", list));
+  return i >= 0 ? list[(i + 1) % list.length] : null;
+}
+
+// A próxima da lista depois de "name", sem contar quem está de licença.
+function nextInList(c, name) {
+  const list = c.organistas, i = list.indexOf(name);
+  for (let k = 1; k <= list.length; k++) {
+    const n = list[(i + k) % list.length];
+    if (!leaveOf(c).includes(n)) return n;
+  }
+  return null;
+}
+
+// Última organista que ficou de fora, olhando até 12 meses para trás.
+function lastFora(c) {
+  let m = state.month, y = state.year;
+  for (let k = 0; k < 12; k++) {
+    if (--m < 0) { m = 11; y--; }
+    const s = state.schedules[keyFor(c.id, y, m)];
+    if (s && s.fora && c.organistas.includes(s.fora)) return { name: s.fora, month: m };
+  }
+  return null;
+}
+
+function renderFora() {
+  const c = church(), s = sched();
+  $("foraRow").hidden = !c.umaFora;
+  if (!c.umaFora) return;
+  const last = s ? null : lastFora(c);
+  const fora = s ? (s.fora || "") : (last ? nextInList(c, last.name) : "");
+  const sel = $("foraSel");
+  sel.innerHTML = "";
+  sel.add(new Option("Ninguém (todas tocam)", ""));
+  c.organistas.filter(n => !leaveOf(c).includes(n)).forEach(n => sel.add(new Option(n, n)));
+  sel.value = fora || "";
+  $("foraHint").textContent = s ? ""
+    : last ? "Seguindo a ordem da lista: em " + MONTHS[last.month] + " ficou de fora a " + last.name + "."
+    : "Escolha quem fica de fora este mês. Nos próximos meses, o app segue a ordem da lista sozinho.";
+  $("foraHint").hidden = !$("foraHint").textContent;
+}
+
+// Quem fica de fora não pode começar o mês: passa para a próxima.
+let baseStart = null;
+function skipForaAtStart() {
+  const c = church(), f = $("foraSel").value;
+  if (!c.umaFora || sched() || !baseStart) return;
+  $("startCulto").value = f && baseStart === f ? nextInList(c, f) : baseStart;
+}
+
+function renderStart() {
+  const c = church(), s = sched();
+  let culto = null, rjm = null, fromPrev = false;
+  if (s) {
+    culto = s.cultoRows[0] && slotName(s.cultoRows[0], "meiaHora", c.organistas);
+    rjm = s.rjmRows && s.rjmRows[0] && slotName(s.rjmRows[0], "organista", c.rjmOrganistas);
+  } else {
+    const p = prevSched();
+    if (p) {
+      culto = nextStart(c.organistas, p.cultoRows);
+      rjm = nextAfter(c.rjmOrganistas, p.rjmRows, "organista");
+      fromPrev = !!(culto || (c.rjm && rjm));
+    }
+  }
+  renderFora();
+  fillSelect($("startCulto"), c.organistas, culto);
+  baseStart = $("startCulto").value;
+  skipForaAtStart();
+  fillSelect($("startRjm"), c.rjmOrganistas, rjm);
+  $("startRjmRow").hidden = !c.rjm;
+  $("startHint").hidden = !fromPrev;
+
+  const away = leaveOf(c).filter(n => c.organistas.includes(n) || (c.rjm && c.rjmOrganistas.includes(n)));
+  $("leaveHint").hidden = !away.length;
+  const subs = subsOf(c);
+  const who = away.length === 1 && subs.length === 1 ? subLabel(subs[0], away[0])
+    : subs.length ? joinNames(subs) + ", com a letra de quem ela substitui ao lado do nome"
+    : "outra organista, com a letra de quem ela substitui ao lado do nome";
+  $("leaveHint").textContent = away.length === 1
+    ? away[0] + " está de licença. Nos dias dela, entra " + who + "."
+    : joinNames(away) + " estão de licença. Nos dias delas, entra " + who + ".";
+}
+
+async function generate() {
+  const c = church();
+  showMsg("");
+  const needSettings = text => { showMsg(text); $("settings").open = true; };
+  if (!c.organistas.length) return needSettings("Falta a lista de organistas de " + c.name + ". Escreva os nomes no passo 1, em “Mudar organistas”.");
+  if (!c.days.length) return needSettings("Marque pelo menos um dia de culto de " + c.name + " no passo 1, em “Mudar organistas”.");
+  if (c.rjm && !c.rjmOrganistas.length) return needSettings("Falta a lista de organistas da Reunião de Jovens de " + c.name + ". Escreva os nomes no passo 1.");
+
+  if (sched()) {
+    const ok = await ask({
+      title: "Montar de novo o rodízio de " + monthName() + "?",
+      text: "Este mês já tem rodízio. Se montar de novo, as trocas que você fez à mão em " + monthName() + " serão perdidas.",
+      ok: "Montar de novo", cancel: "Manter como está"
+    });
+    if (!ok) return;
+  }
+
+  // A cada culto a lista "anda" uma posição: quem faz o culto hoje faz a
+  // meia hora do próximo, e todas alternam entre os papéis com o tempo.
+  // Se uma organista fica de fora no mês, a sequência simplesmente a pula.
+  const list = c.organistas;
+  const fora = c.umaFora && list.length > 1 && list.includes($("foraSel").value) ? $("foraSel").value : "";
+  const start = Math.max(0, list.indexOf($("startCulto").value));
+  const cultoDays = datesInMonth(state.year, state.month, c.days);
+  const seq = [];
+  for (let i = start; seq.length < cultoDays.length + (c.suplente ? 2 : 1); i++) {
+    const n = list[i % list.length];
+    if (n !== fora) seq.push(n);
+  }
+  const cultoRows = cultoDays.map((day, k) => {
+    const row = { day, meiaHora: seq[k], culto: seq[k + 1] };
+    if (c.suplente) row.suplente = seq[k + 2];
+    return row;
+  });
+
+  let rjmRows = [];
+  if (c.rjm) {
+    const rl = c.rjmOrganistas;
+    const rs = Math.max(0, rl.indexOf($("startRjm").value));
+    rjmRows = datesInMonth(state.year, state.month, [0]).map((day, k) => ({ day, organista: rl[(rs + k) % rl.length] }));
+  }
+
+  fillLeave(cultoRows, ["meiaHora", "culto"].concat(c.suplente ? ["suplente"] : []), list, leaveOf(c), subsOf(c));
+  if (c.rjm) fillLeave(rjmRows, ["organista"], c.rjmOrganistas, leaveOf(c));
+
+  const prev = sched();
+  state.schedules[keyFor(c.id, state.year, state.month)] = {
+    cultoRows, rjmRows,
+    fora: fora || undefined,
+    days: c.days.slice(),
+    ensaio: prev ? prev.ensaio : "",
+    limpeza: prev ? prev.limpeza : ""
+  };
+  save();
+  $("settings").open = false;
+  renderMonth();
+  renderSheet();
+  scrollToEl($("step4"));
+}
+$("btnGenerate").addEventListener("click", generate);
+$("foraSel").addEventListener("change", skipForaAtStart);
+
+/* ============================================================
+   Passo 4: conferir, ajustar e baixar
+============================================================ */
+// Menu de nomes de uma data. "titular" é quem ocupa esta posição no rodízio:
+// o grupo "No lugar da <titular>" traz a substituta fixa já com a letra certa
+// e, se a titular estiver de licença, também as demais organistas.
+const WRITE_OTHER = "__escrever_outro__";
+function nameSelect(list, leave, subs, titular, value, label, onChange) {
+  const sel = el("select");
+  sel.setAttribute("aria-label", label);
+  sel.add(new Option("—", ""));
+  list.forEach(n => sel.add(new Option(leave.includes(n) ? n + " (de licença)" : n, n)));
+  if (list.includes(titular)) {
+    const others = leave.includes(titular) ? list.filter(n => n !== titular && !leave.includes(n)) : [];
+    const names = subs.concat(others);
+    if (names.length) {
+      const group = el("optgroup", { label: "No lugar da " + titular });
+      names.forEach(n => group.append(new Option(subLabel(n, titular), subLabel(n, titular))));
+      sel.append(group);
+    }
+  } else if (subs.length) {
+    const group = el("optgroup", { label: "Substituta" });
+    subs.forEach(n => group.append(new Option(n, n)));
+    sel.append(group);
+  }
+  if (value && ![...sel.options].some(o => o.value === value)) sel.add(new Option(value, value));
+  const other = new Option("✎ Escrever outro nome…", WRITE_OTHER);
+  sel.add(other);
+  sel.value = value || "";
+  let prev = sel.value;
+  sel.addEventListener("change", async () => {
+    if (sel.value === WRITE_OTHER) {
+      const typed = await ask({
+        title: "Escrever outro nome",
+        text: "Escreva o nome como ele deve aparecer no rodízio. Por exemplo: Elaine (RU).",
+        ok: "Usar este nome", cancel: "Cancelar", input: prev
+      });
+      if (!typed) { sel.value = prev; return; }
+      if (![...sel.options].some(o => o.value === typed)) sel.insertBefore(new Option(typed, typed), other);
+      sel.value = typed;
+    }
+    prev = sel.value;
+    onChange(sel.value);
+    save();
+  });
+  return sel;
+}
+
+function buildTable(cols, rows, list, leave, subs, onRemove) {
+  const head = el("tr");
+  ["Data"].concat(cols.map(c => c[1])).concat([""]).forEach(h => head.append(el("th", { textContent: h })));
+  const body = el("tbody");
+  rows.forEach((row, idx) => {
+    const tr = el("tr");
+    tr.append(el("td", { className: "date" },
+      [el("b", { textContent: fmtDay(row.day) }), el("small", { textContent: WEEKDAYS_SHORT[wdOf(row.day)] })]));
+    cols.forEach(([key, label]) => {
+      const td = el("td", { className: "name" });
+      td.dataset.label = label;
+      const titular = slotName(row, key, list);
+      td.append(nameSelect(list, leave, subs, titular, row[key], label + " em " + fmtDay(row.day), v => {
+        if (list.includes(titular) && !(row.orig && row.orig[key])) {
+          row.orig = row.orig || {};
+          row.orig[key] = titular;
+        }
+        row[key] = v;
+      }));
+      tr.append(td);
+    });
+    const rm = el("button", { type: "button", textContent: "Remover" });
+    rm.setAttribute("aria-label", "Remover a data " + fmtDay(row.day));
+    rm.addEventListener("click", () => onRemove(idx));
+    tr.append(el("td", { className: "rm" }, [rm]));
+    body.append(tr);
+  });
+  return el("table", null, [el("thead", null, [head]), body]);
+}
+
+async function removeRow(rows, idx, canReAdd) {
+  const day = rows[idx].day;
+  const ok = await ask({
+    title: "Remover o dia " + fmtDay(day) + "?",
+    text: "Esta data sai do rodízio." + (canReAdd ? " Você pode incluí-la de novo logo abaixo da tabela." : ""),
+    ok: "Remover", cancel: "Não remover", danger: true
+  });
+  if (!ok) return;
+  rows.splice(idx, 1);
+  save();
+  renderSheet();
+}
+
+function renderSheet() {
+  const s = sched(), c = church();
+  $("emptyNote").hidden = !!s;
+  $("result").hidden = !s;
+  if (!s) return;
+
+  const sheet = $("sheet");
+  sheet.innerHTML = "";
+  const days = s.days || c.days;
+  sheet.append(el("div", { className: "banner" }, [
+    el("h3", { textContent: "RODÍZIO " + c.name.toUpperCase() }),
+    el("div", { textContent: monthName() + " de " + state.year + " · Cultos: " + days.map(d => WEEKDAYS_SHORT[d]).join(", ") })
+  ]));
+
+  const cols = [["meiaHora", "Meia hora"], ["culto", "Culto"]].concat(c.suplente ? [["suplente", "Suplente"]] : []);
+  sheet.append(buildTable(cols, s.cultoRows, c.organistas, leaveOf(c), subsOf(c),
+    idx => removeRow(s.cultoRows, idx, true)));
+
+  if (c.rjm && s.rjmRows && s.rjmRows.length) {
+    sheet.append(el("div", { className: "section", textContent: "Reunião de Jovens e Menores — domingos" }));
+    sheet.append(buildTable([["organista", "Organista"]], s.rjmRows, c.rjmOrganistas, leaveOf(c), [],
+      idx => removeRow(s.rjmRows, idx, false)));
+  }
+
+  $("ensaio").value = s.ensaio || "";
+  $("limpeza").value = s.limpeza || "";
+
+  const add = $("addDay");
+  add.innerHTML = "";
+  const taken = s.cultoRows.map(r => r.day);
+  const last = new Date(state.year, state.month + 1, 0).getDate();
+  for (let d = 1; d <= last; d++) {
+    if (!taken.includes(d)) add.add(new Option(WEEKDAYS_CHIP[wdOf(d)] + ", " + fmtDay(d), d));
+  }
+  add.disabled = $("btnAddDay").disabled = !add.options.length;
+}
+
+$("btnAddDay").addEventListener("click", () => {
+  const s = sched(), c = church();
+  const day = parseInt($("addDay").value, 10);
+  if (!s || !day) return;
+  const row = { day, meiaHora: "", culto: "" };
+  if (c.suplente) row.suplente = "";
+  s.cultoRows.push(row);
+  s.cultoRows.sort((a, b) => a.day - b.day);
+  save();
+  renderSheet();
+});
+$("ensaio").addEventListener("input", () => { const s = sched(); if (s) { s.ensaio = $("ensaio").value; save(); } });
+$("limpeza").addEventListener("input", () => { const s = sched(); if (s) { s.limpeza = $("limpeza").value; save(); } });
+
+/* ============================================================
+   Imagem PNG e PDF (desenhados em canvas — funciona offline)
+============================================================ */
+function tint(hex, amount) {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = v => Math.round(255 + (v - 255) * amount);
+  return "rgb(" + ch(n >> 16 & 255) + "," + ch(n >> 8 & 255) + "," + ch(n & 255) + ")";
+}
+
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+
+function drawTable(g, color, cols, rows, y, W, PAD, headRowH, rowH) {
+  const innerW = W - 2 * PAD;
+  const dateW = 168;
+  const nameW = (innerW - dateW) / (cols.length - 1);
+  const colX = i => PAD + (i === 0 ? 0 : dateW + (i - 1) * nameW);
+  const colW = i => (i === 0 ? dateW : nameW);
+
+  g.textAlign = "left";
+  g.font = "700 16px Arial, sans-serif";
+  g.fillStyle = color;
+  cols.forEach((h, i) => g.fillText(h.toUpperCase(), colX(i) + 8, y + 27));
+  g.strokeStyle = color;
+  g.lineWidth = 2;
+  g.beginPath(); g.moveTo(PAD, y + headRowH); g.lineTo(W - PAD, y + headRowH); g.stroke();
+  y += headRowH;
+
+  rows.forEach((vals, r) => {
+    if (r % 2 === 1) { g.fillStyle = tint(color, .06); g.fillRect(PAD, y, innerW, rowH); }
+    g.fillStyle = "#241d3d";
+    vals.forEach((v, i) => {
+      g.font = (i === 0 ? "600 " : "") + "22px Arial, sans-serif";
+      g.fillText(String(v), colX(i) + 8, y + rowH / 2 + 8, colW(i) - 16);
+    });
+    g.strokeStyle = "#e8e4ee";
+    g.lineWidth = 1;
+    g.beginPath(); g.moveTo(PAD, y + rowH); g.lineTo(W - PAD, y + rowH); g.stroke();
+    y += rowH;
+  });
+  return y;
+}
+
+function pngDate(day) { return fmtDay(day) + " · " + WEEKDAYS_SHORT[wdOf(day)]; }
+
+// Desenha a folha do rodízio, usada tanto na imagem quanto no PDF.
+function drawSheet(SCALE) {
+  const s = sched(), c = church();
+  const color = c.color;
+  const showRjm = c.rjm && s.rjmRows && s.rjmRows.length;
+  const days = s.days || c.days;
+
+  const W = 700, PAD = 28;
+  const cols = c.suplente ? ["Data", "Meia Hora", "Culto", "Suplente"] : ["Data", "Meia Hora", "Culto"];
+  const rowH = 50, headRowH = 42, titleH = 104, sectionH = 58;
+
+  let H = PAD + titleH + 14 + headRowH + s.cultoRows.length * rowH;
+  if (showRjm) H += sectionH + headRowH + s.rjmRows.length * rowH;
+  const hasNotes = s.ensaio || s.limpeza;
+  if (hasNotes) H += 32 + (s.ensaio ? 36 : 0) + (s.limpeza ? 36 : 0);
+  H += PAD;
+
+  const cv = document.createElement("canvas");
+  cv.width = W * SCALE;
+  cv.height = H * SCALE;
+  const g = cv.getContext("2d");
+  g.scale(SCALE, SCALE);
+  g.fillStyle = "#ffffff";
+  g.fillRect(0, 0, W, H);
+
+  let y = PAD;
+  roundRect(g, PAD, y, W - 2 * PAD, titleH, 10);
+  g.fillStyle = color;
+  g.fill();
+  g.fillStyle = "#ffffff";
+  g.textAlign = "center";
+  g.font = "700 36px Georgia, serif";
+  g.fillText("RODÍZIO " + c.name.toUpperCase(), W / 2, y + 48, W - 2 * PAD - 24);
+  g.font = "19px Arial, sans-serif";
+  g.globalAlpha = .9;
+  g.fillText(monthName() + " de " + state.year + "  ·  Cultos: " + days.map(d => WEEKDAYS_SHORT[d]).join(", "), W / 2, y + 78);
+  g.globalAlpha = 1;
+  y += titleH + 14;
+
+  const cultoVals = s.cultoRows.map(r => {
+    const v = [pngDate(r.day), r.meiaHora || "—", r.culto || "—"];
+    if (c.suplente) v.push(r.suplente || "—");
+    return v;
+  });
+  y = drawTable(g, color, cols, cultoVals, y, W, PAD, headRowH, rowH);
+
+  if (showRjm) {
+    y += 12;
+    roundRect(g, PAD, y, W - 2 * PAD, sectionH - 12, 8);
+    g.fillStyle = tint(color, .14);
+    g.fill();
+    g.fillStyle = color;
+    g.textAlign = "left";
+    g.font = "700 19px Arial, sans-serif";
+    g.fillText("REUNIÃO DE JOVENS E MENORES — DOMINGOS", PAD + 14, y + (sectionH - 12) / 2 + 7, W - 2 * PAD - 28);
+    y += sectionH;
+    y = drawTable(g, color, ["Data", "Organista"], s.rjmRows.map(r => [pngDate(r.day), r.organista || "—"]),
+      y, W, PAD, headRowH, rowH);
+  }
+
+  if (hasNotes) {
+    y += 32;
+    g.textAlign = "left";
+    g.fillStyle = "#241d3d";
+    [["Ensaio:", s.ensaio], ["Limpeza/Escala:", s.limpeza]].forEach(([label, value]) => {
+      if (!value) return;
+      g.font = "700 20px Arial, sans-serif";
+      g.fillText(label, PAD, y);
+      const off = g.measureText(label).width + 10;
+      g.font = "20px Arial, sans-serif";
+      g.fillText(value, PAD + off, y, W - 2 * PAD - off);
+      y += 36;
+    });
+  }
+
+  return cv;
+}
+
+function fileName(ext) {
+  return "RODIZIO_" + church().name.replace(/\s+/g, "_").toUpperCase() + "_" +
+    monthName().toUpperCase() + "_" + state.year + "." + ext;
+}
+
+function downloadPng() {
+  if (!sched()) return;
+  drawSheet(2).toBlob(blob => openFileModal(blob, fileName("png"), blob), "image/png");
+}
+
+// Monta um PDF de uma folha A4 em pé com a imagem (JPEG) centralizada e inteira na página.
+function buildPdf(jpeg, imgW, imgH) {
+  const A4W = 595.28, A4H = 841.89, MARGIN = 24;
+  const k = Math.min((A4W - 2 * MARGIN) / imgW, (A4H - 2 * MARGIN) / imgH);
+  const w = imgW * k, h = imgH * k;
+  const n = v => v.toFixed(2);
+  const draw = "q " + n(w) + " 0 0 " + n(h) + " " + n((A4W - w) / 2) + " " + n(A4H - MARGIN - h) + " cm /Im0 Do Q";
+
+  const enc = new TextEncoder();
+  const parts = [], offsets = [];
+  let size = 0;
+  const put = data => {
+    const bytes = typeof data === "string" ? enc.encode(data) : data;
+    parts.push(bytes);
+    size += bytes.length;
+  };
+  const obj = (dict, stream) => {
+    offsets.push(size);
+    put(offsets.length + " 0 obj\n" + dict + "\n");
+    if (stream) { put("stream\n"); put(stream); put("\nendstream\n"); }
+    put("endobj\n");
+  };
+
+  put("%PDF-1.4\n");
+  put(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a])); // marca o arquivo como binário
+  obj("<< /Type /Catalog /Pages 2 0 R >>");
+  obj("<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+  obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + A4W + " " + A4H + "] " +
+    "/Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>");
+  obj("<< /Length " + draw.length + " >>", draw);
+  obj("<< /Type /XObject /Subtype /Image /Width " + imgW + " /Height " + imgH +
+    " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + jpeg.length + " >>", jpeg);
+
+  const xref = size;
+  put("xref\n0 " + (offsets.length + 1) + "\n0000000000 65535 f \n" +
+    offsets.map(o => String(o).padStart(10, "0") + " 00000 n \n").join(""));
+  put("trailer\n<< /Size " + (offsets.length + 1) + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF\n");
+  return new Blob(parts, { type: "application/pdf" });
+}
+
+function downloadPdf() {
+  if (!sched()) return;
+  const cv = drawSheet(3), name = fileName("pdf");
+  cv.toBlob(jpg => {
+    const reader = new FileReader();
+    reader.onload = () =>
+      openFileModal(buildPdf(new Uint8Array(reader.result), cv.width, cv.height), name, jpg);
+    reader.readAsArrayBuffer(jpg);
+  }, "image/jpeg", .92);
+}
+
+let fileUrls = [];
+// blob: arquivo a salvar; preview: imagem mostrada na janela.
+function openFileModal(blob, name, preview) {
+  const isPdf = blob.type === "application/pdf";
+  fileUrls.forEach(u => URL.revokeObjectURL(u));
+  const url = URL.createObjectURL(blob);
+  const previewUrl = preview === blob ? url : URL.createObjectURL(preview);
+  fileUrls = [url, previewUrl];
+  $("pngTitle").textContent = isPdf ? "Seu PDF está pronto" : "Sua imagem está pronta";
+  $("pngHelp").hidden = isPdf;
+  $("pdfHelp").hidden = !isPdf;
+  $("pngImg").src = previewUrl;
+  $("pngSave").textContent = isPdf ? "⬇ Salvar PDF" : "⬇ Salvar imagem";
+  $("pngSave").href = url;
+  $("pngSave").download = name;
+
+  const shareBtn = $("pngShare");
+  let file = null;
+  try { file = new File([blob], name, { type: blob.type }); } catch (e) { /* navegador antigo */ }
+  if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+    shareBtn.hidden = false;
+    shareBtn.onclick = () => navigator.share({ files: [file] }).catch(() => {});
+  } else {
+    shareBtn.hidden = true;
+  }
+  $("pngModal").hidden = false;
+  $("pngSave").focus();
+}
+function closePngModal() { $("pngModal").hidden = true; }
+$("pngClose").addEventListener("click", closePngModal);
+$("pngBack").addEventListener("click", closePngModal);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("pngModal").hidden) closePngModal(); });
+$("btnPng").addEventListener("click", downloadPng);
+$("btnPdf").addEventListener("click", downloadPdf);
+
+/* ============================================================
+   Início
+============================================================ */
+function renderAll() {
+  applyColor();
+  renderSettings();
+  renderMonth();
+  renderStart();
+  renderSheet();
+}
+renderAll();
+</script>
+</body>
+</html>
